@@ -1,6 +1,6 @@
 <?php 
   
-    $mysqli = new mysqli("10.0.3.1:3306", "hotel", "chile2023$", "asistencia");
+    $mysqli = new mysqli("10.0.3.1:3306", "asistencia", "chile2023$", "asistencia");
   
 if ($mysqli->connect_error)
 {
@@ -9,7 +9,7 @@ if ($mysqli->connect_error)
 
     # conectare la base de datos
 
-    $con=@mysqli_connect('10.0.3.1:3306', 'hotel', 'chile2023$', 'asistencia');
+    $con=@mysqli_connect('10.0.3.1:3306', 'asistencia', 'chile2023$', 'asistencia');
 
     if(!$con){
         die("imposible conectar: ".mysqli_error($con));
