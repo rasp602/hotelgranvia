@@ -18,5 +18,8 @@ if ($mysqli->connect_error)
         die("Connect failed: ".mysqli_connect_errno()." : ". mysqli_connect_error());
     } 
 
-    
+    $resultado = mysqli_query($con, "SELECT DATABASE() AS bd");
+$fila = mysqli_fetch_assoc($resultado);
+
+error_log("Base de datos utilizada: " . $fila['bd']);
 ?>
