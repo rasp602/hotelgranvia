@@ -1,7 +1,6 @@
 <?php
 
 require('../../fpdf/fpdf.php');
-require('../../bd/database.php');
 require('../../bd/conexion.php');
 
 
