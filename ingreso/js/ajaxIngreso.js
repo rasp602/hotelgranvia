@@ -22,147 +22,38 @@ var idTrabajador = $('#idTrabajador').val();
     
 window.open('ingreso/reportes_pdf/excelNuevo.php?mes='+mes+'&idTrabajador='+idTrabajador);
 }
-    $(document).ready(function(){
-  
-        load11();
-    });
 
-
-    function load11(page){
-        
-     
-        var nombreTrabajador = $("#nombreTrabajador").val();
-        var desde = $("#desde").val();
-        var hasta = $("#hasta").val();
-        var parametros = {"action":"ajax","page":page,"nombreTrabajador":nombreTrabajador,"desde":desde,"hasta":hasta};
-       
-        $.ajax({
-            url:'ingreso/reportes/list_ingreso.php',
-            data: parametros,      
-            success:function(data){             
-                $(".outer_div").html(data).fadeIn('slow');              
-            }
-        })
-    
-}
-
-
-
-
-   $(document).ready(function(){
-        load40();
-  
-    });
-
-    function load40(page){
-        $("#idHotel").change(function(e){
-        e.preventDefault();  
-        $("#outer_div").empty();
-        var nombreTrabajador = $("#nombreTrabajador").val();
-        var desde = $("#desde").val();
-        var hasta = $("#hasta").val();
-        var idHotel = $("#idHotel").val();
-        var parametros = {"action":"ajax","page":page,"nombreTrabajador":nombreTrabajador,"desde":desde,"hasta":hasta,"idHotel":idHotel};
-       
-        $.ajax({
-            url:'ingreso/reportes/list_ingreso.php',
-            data: parametros,         
-            success:function(data){
-            
-                $(".outer_div").html(data).fadeIn('slow');
-            
-            }
-        })
-    });
-
-}
-
- $(document).ready(function(){
-        load12();
-
-
-    });
-
-    function load12(page){
-        $("#nombreTrabajador").keyup(function(e){
-        e.preventDefault();  
-        $("#outer_div").empty();
-        
-        var nombreTrabajador = $("#nombreTrabajador").val();
-        var desde = $("#desde").val();
-        var hasta = $("#hasta").val();
-        var parametros = {"action":"ajax","page":page,"nombreTrabajador":nombreTrabajador,"desde":desde,"hasta":hasta};
-       
-        $.ajax({
-           url:'ingreso/reportes/list_ingreso.php',
-            data: parametros,
-         
-            success:function(data){
-            
-                $(".outer_div").html(data).fadeIn('slow');
-            
-            }
-        })
-    });
-} 
-
-
-   $(document).ready(function(){
-        load77();
-
-    });
-
-    function load77(page){
-        $("#desde").change(function(e){
-        e.preventDefault();  
-        var nombreTrabajador = $("#nombreTrabajador").val();
-        var desde = $("#desde").val();
-        var hasta = $("#hasta").val();
-        var parametros = {"action":"ajax","page":page,"nombreTrabajador":nombreTrabajador,"desde":desde,"hasta":hasta};
-       
-        $.ajax({
-            url:'ingreso/reportes/list_ingreso.php',
-            data: parametros,
-         
-            success:function(data){
-            
-                $(".outer_div").html(data).fadeIn('slow');
-            
-            }
-        })
+// Una sola petición conserva todos los filtros al buscar o paginar.
+var solicitudIngreso = null;
+function load11(page) {
+    var parametros = {
+        action: 'ajax',
+        page: page || 1,
+        nombreTrabajador: $('#nombreTrabajador').val() || '',
+        idHotel: $('#idHotel').val() || '',
+        desde: $('#desde').val() || '',
+        hasta: $('#hasta').val() || ''
+    };
+    if (solicitudIngreso) solicitudIngreso.abort();
+    solicitudIngreso = $.ajax({
+        url: 'ingreso/reportes/list_ingreso.php',
+        data: parametros,
+        dataType: 'html',
+        success: function(data) {
+            $('.outer_div').html(data).show();
+        },
+        error: function(xhr, estado) {
+            if (estado === 'abort') return;
+            $('.outer_div').html('<div class="alert alert-danger">No se pudo cargar el listado de asistencia (HTTP ' + xhr.status + '). Revise los filtros o el registro de errores del servidor.</div>').show();
+        }
     });
 }
-
-
-
-   $(document).ready(function(){
-        load72();
-
-
+$(document).ready(function() {
+    var espera;
+    $('#nombreTrabajador').on('input', function() {
+        clearTimeout(espera);
+        espera = setTimeout(function() { load11(1); }, 250);
     });
-
-    function load72(page){
-        $("#hasta").change(function(e){
-        e.preventDefault();  
-        $("#outer_div").empty();
-        var nombreTrabajador = $("#nombreTrabajador").val();
-        var desde = $("#desde").val();
-        var hasta = $("#hasta").val();
-        var parametros = {"action":"ajax","page":page,"nombreTrabajador":nombreTrabajador,"desde":desde,"hasta":hasta};
-       
-        $.ajax({
-            url:'ingreso/reportes/list_ingreso.php',
-            data: parametros,
-         
-            success:function(data){
-            
-                $(".outer_div").html(data).fadeIn('slow');
-            
-            }
-        })
-    });
-}
-  
-
-
-
+    $('#idHotel, #desde, #hasta').on('change', function() { load11(1); });
+    load11(1);
+});

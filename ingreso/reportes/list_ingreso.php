@@ -1,222 +1,102 @@
 <?php
-    error_reporting(E_ERROR | E_PARSE); // Desactiva la notificación y warnings de error en php.
-?>
-<?php
-   include '../../bd/conexion.php'; //incluir el archivo de conexion
-    $action = (isset($_REQUEST['action'])&& $_REQUEST['action'] !=NULL)?$_REQUEST['action']:'';
-    if($action == 'ajax'){
-        include 'pagination_camara.php'; //incluir el archivo de paginación
-
-        //las variables de paginación
-        $page = (isset($_REQUEST['page']) && !empty($_REQUEST['page']))?$_REQUEST['page']:1;
-        $per_page = 30; //la cantidad de registros que desea mostrar
-        $adjacents  = 4; //brecha entre páginas después de varios adyacentes
-        $offset = ($page - 1) * $per_page;
-        
-$fecha = date('Y-m-d');   
-
-
-
-
-$nombreTrabajador = $_REQUEST["nombreTrabajador"];
-$idHotel = $_REQUEST["idHotel"];
-$desde = $_REQUEST["desde"];
-$hasta = $_REQUEST["hasta"];
-$fecha1= Date('3000-01-01');
-/*
-echo $id;
-echo $idLinea;*/
-/*echo $sim;
-echo $maquina;*/
-$where="where trabajador.estado LIKE 'A' and entradat.Fecha BETWEEN '".$fecha."' AND '".$fecha."'";
-
-if ($nombreTrabajador!="") {
-    $where="where trabajador.estado LIKE 'A' and trabajador.nombreTrabajador LIKE'%".$nombreTrabajador."%' OR trabajador.apellidoTrabajador1 LIKE'%".$nombreTrabajador."%' ";
- 
+// Consulta de asistencia: utiliza exclusivamente la conexión existente a asistencia.
+if (($_REQUEST['action'] ?? '') !== 'ajax') {
+    exit;
 }
-
-if ($idHotel!="") {
-    $where="where trabajador.estado LIKE 'A' and trabajador.idHotel LIKE'%".$idHotel."%'";
- 
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+try {
+    require __DIR__ . '/../../bd/conexion.php';
+    require_once __DIR__ . '/pagination_camara.php';
+    $con->set_charset('utf8mb4');
+    $db = $con->query("SELECT DATABASE()")->fetch_row();
+    if ($db[0] !== 'asistencia') {
+        throw new RuntimeException('La conexión del listado no apunta a asistencia.');
+    }
+    $page = max(1, (int) ($_REQUEST['page'] ?? 1));
+    $per_page = 30;
+    $adjacents = 4;
+    $offset = ($page - 1) * $per_page;
+    $fecha = date('Y-m-d');
+    $nombre = trim((string) ($_REQUEST['nombreTrabajador'] ?? ''));
+    $hotel = trim((string) ($_REQUEST['idHotel'] ?? ''));
+    $desde = trim((string) ($_REQUEST['desde'] ?? ''));
+    $hasta = trim((string) ($_REQUEST['hasta'] ?? ''));
+    if ($desde === '' && $hasta === '') {
+        $desde = $hasta = $fecha;
+    } elseif ($desde === '') {
+        $desde = $hasta;
+    } elseif ($hasta === '') {
+        $hasta = '3000-01-01';
+    }
+    foreach ([$desde, $hasta] as $f) {
+        $d = DateTime::createFromFormat('!Y-m-d', $f);
+        if (!$d || $d->format('Y-m-d') !== $f) {
+            throw new InvalidArgumentException('Fecha inválida.');
+        }
+    }
+    if ($desde > $hasta) {
+        throw new InvalidArgumentException('La fecha desde debe ser anterior o igual a hasta.');
+    }
+    $where = " WHERE trabajador.estado = 'A' AND entradat.Fecha BETWEEN ? AND ?";
+    $params = [$desde, $hasta];
+    $types = 'ss';
+    if ($nombre !== '') {
+        $where .= " AND (trabajador.nombreTrabajador LIKE ? OR trabajador.apellidoTrabajador1 LIKE ? OR trabajador.apellidoTrabajador2 LIKE ? OR CONCAT_WS(' ', trabajador.nombreTrabajador, trabajador.apellidoTrabajador1, trabajador.apellidoTrabajador2) LIKE ?)";
+        $patron = '%' . $nombre . '%';
+        array_push($params, $patron, $patron, $patron, $patron);
+        $types .= 'ssss';
+    }
+    if ($hotel !== '') {
+        if (!ctype_digit($hotel)) {
+            throw new InvalidArgumentException('Hotel inválido.');
+        }
+        $where .= " AND trabajador.idHotel = ?";
+        $params[] = (int) $hotel;
+        $types .= 'i';
+    }
+    $from = " FROM entradat
+        INNER JOIN trabajador ON entradat.idTrabajador = trabajador.idTrabajador
+        INNER JOIN hotel ON trabajador.idHotel = hotel.idHotel";
+    // Solo columnas agregadas: compatible con ONLY_FULL_GROUP_BY.
+    $stmt = $con->prepare("SELECT COUNT(*) AS numrows1,
+        COALESCE(SUM(entradat.horasTrabajadas), 0) AS horasTrabajadas,
+        COALESCE(SUM(CASE WHEN entradat.validacion = 0 THEN entradat.horasExtras ELSE 0 END), 0) AS Extras"
+        . $from . $where);
+    $stmt->bind_param($types, ...$params);
+    $stmt->execute();
+    $totales = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    $numrows1 = (int) $totales['numrows1'];
+    $horasTrabajadas = $totales['horasTrabajadas'];
+    $Extras = $totales['Extras'];
+    $total_pages = (int) ceil($numrows1 / $per_page);
+    $page = min($page, max(1, $total_pages));
+    $offset = ($page - 1) * $per_page;
+    $reload = 'index.php';
+    $stmt = $con->prepare("SELECT entradat.idEntradaT, entradat.Fecha,
+        entradat.idTrabajador, entradat.fechaEntradaT, entradat.horaEntrada,
+        entradat.horaSalida, entradat.horasTrabajadas, entradat.horasExtras,
+        entradat.validacion, trabajador.nombreTrabajador, trabajador.apellidoTrabajador1,
+        trabajador.jornada, trabajador.labor, trabajador.condicion, hotel.nombreHotel"
+        . $from . $where .
+        " ORDER BY CASE WHEN entradat.horaEntrada IS NULL OR entradat.horaEntrada = '00:00:00' THEN 1 ELSE 0 END, hotel.idHotel, trabajador.labor, entradat.Fecha, entradat.horaEntrada, entradat.idEntradaT LIMIT ?, ?");
+    $params[] = $offset;
+    $params[] = $per_page;
+    $types .= 'ii';
+    $stmt->bind_param($types, ...$params);
+    $stmt->execute();
+    $query = $stmt->get_result();
+    $stmt->close();
+} catch (InvalidArgumentException $e) {
+    http_response_code(400);
+    echo '<div class="alert alert-warning">' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8') . '</div>';
+    exit;
+} catch (Throwable $e) {
+    error_log('Ingreso de trabajadores: ' . $e->getMessage());
+    http_response_code(500);
+    echo '<div class="alert alert-danger">No se pudo consultar asistencia. Revise el registro de errores de PHP.</div>';
+    exit;
 }
-
-
-if ($desde!="" && $hasta=="") {
-    $where="where trabajador.estado LIKE 'A' and entradat.Fecha BETWEEN '".$desde."' AND '".$fecha1."'";
-
-}
-
-if ($desde!="" && $hasta!="") {
-    $where="where trabajador.estado LIKE 'A' and entradat.Fecha BETWEEN '".$desde."' AND '".$hasta."'";
-  
-}
-if ($nombreTrabajador!="" && $desde!="" && $hasta!="") {
-    $where="where trabajador.estado LIKE 'A' and trabajador.nombreTrabajador LIKE'%".$nombreTrabajador."%' and entradat.Fecha BETWEEN '".$desde."' AND '".$hasta."'";
-
-}
-
-if ($idHotel!="" && $desde!="" && $hasta!="") {
-    $where="where trabajador.estado LIKE 'A' and trabajador.idHotel LIKE'%".$idHotel."%' and entradat.Fecha BETWEEN '".$desde."' AND '".$hasta."'";
-  
-}
-
-
-      $contarExtras = mysqli_query($con,"SELECT 
-        entradat.idEntradaT,
-        entradat.Fecha,
-        entradat.idTrabajador,
-        entradat.fechaEntradaT,
-        entradat.horaEntrada,
-        entradat.horaSalida,
-        entradat.horasTrabajadas,
-        entradat.horasExtras,
-        entradat.validacion,
-
-
-        trabajador.idTrabajador,
-        trabajador.rutTrabajador,
-        trabajador.nombreTrabajador,
-        trabajador.apellidoTrabajador1,
-        trabajador.apellidoTrabajador2,
-        trabajador.genero,
-        trabajador.fechaCreado,
-        trabajador.horaCreado,
-        trabajador.fotoTrabajador,
-        trabajador.qrTrabajador,
-        trabajador.idHotel,
-        trabajador.condicion,
-        hotel.idHotel,
-        hotel.nombreHotel,
-  
-            sum(horasExtras) AS Extras
-            FROM entradat
-  
-        right JOIN trabajador ON entradat.idTrabajador=trabajador.idTrabajador
-         inner JOIN hotel ON trabajador.idHotel=hotel.idHotel
-             $where and entradat.validacion='0'");
-            if ($row= mysqli_fetch_array($contarExtras))
-                {
-                    $Extras = $row['Extras'];
-                    
-
-                }
-
-
-      $contarTrabajadas = mysqli_query($con,"SELECT 
-        entradat.idEntradaT,
-        entradat.Fecha,
-        entradat.idTrabajador,
-        entradat.fechaEntradaT,
-        entradat.horaEntrada,
-        entradat.horaSalida,
-        entradat.horasTrabajadas,
-        entradat.horasExtras,
-        entradat.validacion,
-
-
-        trabajador.idTrabajador,
-        trabajador.rutTrabajador,
-        trabajador.nombreTrabajador,
-        trabajador.apellidoTrabajador1,
-        trabajador.apellidoTrabajador2,
-        trabajador.genero,
-        trabajador.fechaCreado,
-        trabajador.horaCreado,
-        trabajador.fotoTrabajador,
-        trabajador.qrTrabajador,
-        trabajador.idHotel,
-        trabajador.condicion,
-        hotel.idHotel,
-        hotel.nombreHotel,
-  
-        sum(horasTrabajadas) AS horasTrabajadas FROM entradat
-  
-        right JOIN trabajador ON entradat.idTrabajador=trabajador.idTrabajador
-         inner JOIN hotel ON trabajador.idHotel=hotel.idHotel
-             $where");
-            if ($row= mysqli_fetch_array($contarTrabajadas))
-                {
-                   
-                    $horasTrabajadas = $row['horasTrabajadas'];
-
-                }
-
-
-        $count_query1 = mysqli_query($con,"SELECT 
-        entradat.idEntradaT,
-        entradat.Fecha,
-        entradat.idTrabajador,
-        entradat.fechaEntradaT,
-        entradat.horaEntrada,
-        entradat.horaSalida,
-        entradat.horasTrabajadas,
-        entradat.horasExtras,
-        entradat.validacion,
-
-
-        trabajador.idTrabajador,
-        trabajador.rutTrabajador,
-        trabajador.nombreTrabajador,
-        trabajador.apellidoTrabajador1,
-        trabajador.apellidoTrabajador2,
-        trabajador.genero,
-        trabajador.fechaCreado,
-        trabajador.horaCreado,
-        trabajador.fotoTrabajador,
-        trabajador.qrTrabajador,
-        trabajador.jornada,
-        trabajador.idHotel,
-        trabajador.condicion,
-        hotel.idHotel,
-        hotel.nombreHotel,
-  
-            count(*) AS numrows1 FROM entradat
-  
-        right JOIN trabajador ON entradat.idTrabajador=trabajador.idTrabajador
-         inner JOIN hotel ON trabajador.idHotel=hotel.idHotel
-             $where");
-            if ($row= mysqli_fetch_array($count_query1))
-                {$numrows1 = $row['numrows1'];}
-
-            $total_pages = ceil($numrows1/$per_page);
-            $reload = 'index.php';
-    
-        //consulta principal para recuperar los datos
-
-        $query = mysqli_query($con,"SELECT 
-        entradat.idEntradaT,
-        entradat.Fecha,
-        entradat.idTrabajador,
-        entradat.fechaEntradaT,
-        entradat.horaEntrada,
-        entradat.horaSalida,
-        entradat.horasTrabajadas,
-        entradat.horasExtras,
-        entradat.validacion,
-
-        trabajador.idTrabajador,
-        trabajador.rutTrabajador,
-        trabajador.nombreTrabajador,
-        trabajador.apellidoTrabajador1,
-        trabajador.apellidoTrabajador2,
-        trabajador.genero,
-        trabajador.fechaCreado,
-        trabajador.horaCreado,
-        trabajador.fotoTrabajador,
-        trabajador.qrTrabajador,
-        trabajador.idHotel,
-        trabajador.jornada,
-        trabajador.labor,
-        trabajador.condicion,
-        hotel.idHotel,
-        hotel.nombreHotel      
-        FROM entradat
-        right JOIN trabajador ON entradat.idTrabajador=trabajador.idTrabajador
-        inner JOIN hotel ON trabajador.idHotel=hotel.idHotel
-        $where ORDER by hotel.idHotel,trabajador.labor,entradat.fechaEntradaT LIMIT $offset,$per_page");
-
-    
-        
         if (mysqli_num_rows($query) > 0){
             ?>
         <div class="container-fluid">
@@ -245,9 +125,9 @@ if ($idHotel!="" && $desde!="" && $hasta!="") {
                 while($row = mysqli_fetch_array($query)){        
                       ?>
                 <tr>      
-                       <td class="contenidoResultado"><?php echo utf8_encode($row['nombreTrabajador']." ".$row['apellidoTrabajador1']);?></td>
-                       <td class="contenidoTabla"><?php echo utf8_encode($row['nombreHotel']);?></td>
-                         <td class="contenidoResultado"><?php echo utf8_encode($row['labor']);?></td>
+                       <td class="contenidoResultado"><?php echo htmlspecialchars((string) ($row['nombreTrabajador']." ".$row['apellidoTrabajador1']), ENT_QUOTES, 'UTF-8');?></td>
+                       <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($row['nombreHotel']), ENT_QUOTES, 'UTF-8');?></td>
+                         <td class="contenidoResultado"><?php echo htmlspecialchars((string) ($row['labor']), ENT_QUOTES, 'UTF-8');?></td>
                     <td class="contenidoTabla">
                       <?php if ($row['jornada']=="1"):echo "8:00-16:00" ?>
                       <?php endif ?>
@@ -280,14 +160,14 @@ if ($idHotel!="" && $desde!="" && $hasta!="") {
                       <?php if ($row['jornada']=="15"):echo "17:00-2:00"?>
                       <?php endif ?>                                
                     </td>  
-                       <td class="contenidoTabla"><?php echo utf8_encode($row['Fecha']);?></td>
+                       <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($row['Fecha']), ENT_QUOTES, 'UTF-8');?></td>
                        <td class="contenidoTabla">
                             
-                            <?php if ($row['horaEntrada']=="00:00:00"|| $row['horaSalida']=="null"): ?>
+                            <?php if (empty($row['horaEntrada']) || $row['horaEntrada']=="00:00:00"): ?>
                             <?php echo '<p class="alert-success">Pendiente</p>' ?>      
                             <?php endif ?>
-                            <?php if ($row['horaEntrada']!="00:00:00"): ?>
-                            <?php echo utf8_encode($row['horaEntrada']);?>
+                            <?php if (!empty($row['horaEntrada']) && $row['horaEntrada']!="00:00:00"): ?>
+                            <?php echo htmlspecialchars((string) ($row['horaEntrada']), ENT_QUOTES, 'UTF-8');?>
                             <?php endif ?>
 
                        </td>
@@ -296,11 +176,11 @@ if ($idHotel!="" && $desde!="" && $hasta!="") {
 
 
                        <td class="contenidoTabla">
-                            <?php if ($row['horaSalida']=="00:00:00"): ?>
+                            <?php if (empty($row['horaSalida']) || $row['horaSalida']=="00:00:00"): ?>
                             <?php echo '<p class="alert-danger">Pendiente</p>' ?>      
                             <?php endif ?>
-                            <?php if ($row['horaSalida']!="00:00:00"): ?>
-                            <?php echo utf8_encode($row['horaSalida']);?>
+                            <?php if (!empty($row['horaSalida']) && $row['horaSalida']!="00:00:00"): ?>
+                            <?php echo htmlspecialchars((string) ($row['horaSalida']), ENT_QUOTES, 'UTF-8');?>
                             <?php endif ?>
 
                        </td> 
@@ -338,8 +218,8 @@ if ($idHotel!="" && $desde!="" && $hasta!="") {
                         </td>
 
 
-                       <td class="contenidoTabla"><?php echo utf8_encode($row['horasTrabajadas']);?></td>
-                       <td class="contenidoTabla"><?php echo utf8_encode($row['horasExtras']);?></td>
+                       <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($row['horasTrabajadas']), ENT_QUOTES, 'UTF-8');?></td>
+                       <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($row['horasExtras']), ENT_QUOTES, 'UTF-8');?></td>
 
                                            <td class="contenidoTabla">
                       <?php if ($row['validacion']=="0"): ?>
@@ -386,8 +266,8 @@ if ($idHotel!="" && $desde!="" && $hasta!="") {
                             </thead>
                     <tbody>
      
-                       <td class="contenidoTabla"><?php echo utf8_encode($horasTrabajadas);?></td>
-                       <td class="contenidoTabla"><?php echo utf8_encode($Extras);?></td>
+                       <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($horasTrabajadas), ENT_QUOTES, 'UTF-8');?></td>
+                       <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($Extras), ENT_QUOTES, 'UTF-8');?></td>
 
  
                     </tbody>
@@ -416,6 +296,6 @@ if ($idHotel!="" && $desde!="" && $hasta!="") {
             <?php
 
         }
-    }
+
     
 ?>
