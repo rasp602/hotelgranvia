@@ -1,5 +1,5 @@
 <?php
-require_once 'trabajador/modelo/trabajador.php';
+require_once __DIR__ . '/../modelo/trabajador.php';
 
 
 class TrabajadorController{
@@ -146,6 +146,68 @@ class TrabajadorController{
         }
  }
     
+    // Rutas físicas en el servidor; las referencias de BD siguen siendo relativas.
+    private function carpetaTrabajador($subcarpeta)
+    {
+        $ruta = dirname(__DIR__) . DIRECTORY_SEPARATOR . $subcarpeta;
+        if (!is_dir($ruta) && !mkdir($ruta, 0755, true) && !is_dir($ruta)) {
+            throw new RuntimeException('No se pudo crear la carpeta ' . $subcarpeta);
+        }
+        if (!is_writable($ruta)) {
+            throw new RuntimeException('PHP no tiene permiso de escritura en ' . $subcarpeta);
+        }
+        return $ruta;
+    }
+
+    private function generarImagenQR($codigo)
+    {
+        $codigo = (string) $codigo;
+        if (!preg_match('/^[0-9A-Za-z_-]+$/D', $codigo)) {
+            throw new InvalidArgumentException('Código QR inválido.');
+        }
+        require_once dirname(__DIR__, 2) . '/library/phpqrcode/qrlib.php';
+        if (!function_exists('imagepng')) {
+            throw new RuntimeException('La extensión GD de PHP no está disponible.');
+        }
+
+        $carpeta = $this->carpetaTrabajador('codigosQR');
+        $ruta = $carpeta . DIRECTORY_SEPARATOR . 'qr_' . $codigo . '.png';
+        if (is_file($ruta) && filesize($ruta) > 0 && @getimagesize($ruta) !== false) {
+            return;
+        }
+
+        $temporal = tempnam($carpeta, 'qr_tmp_');
+        if ($temporal === false) {
+            throw new RuntimeException('No se pudo crear el archivo temporal QR.');
+        }
+        try {
+            QRcode::png($codigo, $temporal, 'L', 10, 5);
+            clearstatcache(true, $temporal);
+            $imagen = @getimagesize($temporal);
+            if (!$imagen || $imagen[2] !== IMAGETYPE_PNG || filesize($temporal) === 0) {
+                throw new RuntimeException('No se pudo generar una imagen QR válida.');
+            }
+            if (!chmod($temporal, 0644) || !rename($temporal, $ruta)) {
+                throw new RuntimeException('No se pudo guardar la imagen QR en el servidor.');
+            }
+        } finally {
+            if (is_file($temporal)) {
+                unlink($temporal);
+            }
+        }
+    }
+
+    private function nuevoCodigoQR()
+    {
+        // Conserva el formato de fecha/hora de 14 dígitos usado por el sistema.
+        $codigo = date('YmdHis');
+        $carpeta = $this->carpetaTrabajador('codigosQR');
+        if (file_exists($carpeta . '/qr_' . $codigo . '.png')) {
+            throw new RuntimeException('Ya se generó un QR en este segundo. Intente nuevamente.');
+        }
+        return $codigo;
+    }
+
     public function Guardar(){
         $vte = new Trabajador();
                       
@@ -168,75 +230,62 @@ class TrabajadorController{
         $vte->sueldo = $_REQUEST['sueldo'];
         $vte->condicion = $_REQUEST['condicion'];   
 
-        if ($vte->idTrabajador !="") {
-            $this->model->ActualizarT($vte);
-             header('Location: ?c=trabajador&a=menuTrabajador&update=1');
-        }
-       
-        else{
-            $consultaRepetido=$this->model->ObtenerRut($vte->rutTrabajador);
-                if ($consultaRepetido) 
-                    {
-                     header('Location: ?c=trabajador&a=Crud&repetido=1');
-                    }
-                else
-                    {
-                        $this->model->RegistrarTrabajador($vte);
-                        $consultaRut = $this->model->ObtenerRut($vte->rutTrabajador);
-
-                        if ($consultaRut) {                           
-                       
-                        require_once'library/phpqrcode/qrlib.php';
-                        $id = $consultaRut->idTrabajador;
-                        $año = '2024';
-
-
-                        // Obtener el año, mes, día, hora, minutos y segundos actuales
-                        $ano = date("Y");
-                        $mes = date("m");
-                        $dia = date("d");
-                        $hora = date("H");
-                        $minutos = date("i");
-                        $segundos = date("s");
-
-                        // Variable que concatena la fecha y hora sin separación
-                        $fechaHoraSinSeparacion = $ano . $mes . $dia . $hora . $minutos . $segundos;
-
-                        // Imprimir la variable             
-
-
-                    
-                        QRcode::png($fechaHoraSinSeparacion,"trabajador/codigosQR/qr_".$fechaHoraSinSeparacion.".png",'L',10,5);
-                        $consultaRut->qrTrabajador = $fechaHoraSinSeparacion;
-                        $this->model->ActualizarQr($consultaRut);
-                        echo "ingresado ok";
-                        header('Location: ?c=trabajador&a=menuTrabajador&success=1');
-                         }
-                    }
-
+        try {
+            if ($vte->idTrabajador != "") {
+                // Si el QR ya existe en BD pero falta el PNG, recuperarlo sin cambiar el código.
+                $actual = $this->model->Obtener($vte->idTrabajador);
+                if (!$actual) {
+                    throw new RuntimeException('Trabajador no encontrado.');
+                }
+                $vte->qrTrabajador = !empty($actual->qrTrabajador)
+                    ? $actual->qrTrabajador : $this->nuevoCodigoQR();
+                $this->generarImagenQR($vte->qrTrabajador);
+                $this->model->ActualizarT($vte);
+                header('Location: ?c=trabajador&a=menuTrabajador&update=1');
+                exit;
             }
-        
 
+            if ($this->model->ObtenerRut($vte->rutTrabajador)) {
+                header('Location: ?c=trabajador&a=Crud&repetido=1');
+                exit;
+            }
+
+            // Primero comprobar que efectivamente se creó el PNG, luego guardar el código.
+            $vte->qrTrabajador = $this->nuevoCodigoQR();
+            $this->generarImagenQR($vte->qrTrabajador);
+            $this->model->RegistrarTrabajador($vte);
+            header('Location: ?c=trabajador&a=menuTrabajador&success=1');
+            exit;
+        } catch (Throwable $e) {
+            error_log('Trabajador / QR: ' . $e->getMessage());
+            http_response_code(500);
+            echo 'No se pudo guardar el trabajador o generar su imagen QR. Revise el registro de errores de PHP y los permisos de la carpeta codigosQR.';
         }
-
+    }
 
     public function GuardarQR(){
-        $vte = new Persona();
-                      
-        $vte->idTrabajador = $_REQUEST['idTrabajador'];
-  
-        $vte->qrTrabajador = $_REQUEST['qrTrabajador'];
-       
-      
-        if ($vte->idTrabajador !="") {
+        try {
+            $id = (int) ($_REQUEST['idTrabajador'] ?? 0);
+            $vte = $this->model->Obtener($id);
+            if (!$vte) {
+                throw new RuntimeException('Trabajador no encontrado.');
+            }
+            $codigo = trim((string) ($_REQUEST['qrTrabajador'] ?? ''));
+            if ($codigo === '') {
+                $codigo = !empty($vte->qrTrabajador) ? $vte->qrTrabajador : $this->nuevoCodigoQR();
+            }
+            $this->generarImagenQR($codigo);
+            $vte->qrTrabajador = $codigo;
             $this->model->ActualizarQr($vte);
-             header('Location: ?c=trabajador&a=menuTrabajador&update=1');
+            header('Location: ?c=trabajador&a=menuTrabajador&update=1');
+            exit;
+        } catch (Throwable $e) {
+            error_log('Trabajador / GuardarQR: ' . $e->getMessage());
+            http_response_code(500);
+            echo 'No se pudo guardar el código QR. Revise los registros de PHP.';
         }
-       
-    
+    }
 
-        }
-         
     public function Eliminar(){
         $this->model->EliminarEntradas($_REQUEST['idTrabajador']);
         $this->model->Eliminar($_REQUEST['idTrabajador']);
@@ -279,20 +328,15 @@ private function subirDocumento($campo, $idTrabajador)
         die("El archivo supera los 10MB: " . $nombreOriginal);
     }
 
-    $carpeta = "trabajador/documentos/";
-
-    if (!file_exists($carpeta)) {
-        mkdir($carpeta, 0777, true);
-    }
-
-    $nombreArchivo = $idTrabajador . "_" . $campo . "_" . date("YmdHis") . "." . $extension;
-    $rutaFinal = $carpeta . $nombreArchivo;
+    $carpeta = $this->carpetaTrabajador('documentos');
+    $nombreArchivo = (int) $idTrabajador . "_" . $campo . "_" . date("YmdHis") . "." . $extension;
+    $rutaFinal = $carpeta . DIRECTORY_SEPARATOR . $nombreArchivo;
 
     if (move_uploaded_file($tmp, $rutaFinal)) {
-        return $rutaFinal;
+        return "trabajador/documentos/" . $nombreArchivo;
     }
 
-    return null;
+    throw new RuntimeException('No se pudo guardar el documento en el servidor.');
 }
 
 public function GuardarDocumentos()
