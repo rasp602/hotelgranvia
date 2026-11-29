@@ -1,9 +1,10 @@
 <?php
 require('../../fpdf/fpdf.php');
-require('../../bd/database.php');
-require('../../bd/conexion.php');
+require_once __DIR__ . '/../bd/asistencia.php';
+$con = trabajadorConexionAsistencia();
+$mysqli = $con;
 
-$idTrabajador = $_REQUEST["idTrabajador"];
+$idTrabajador = (int) ($_REQUEST["idTrabajador"] ?? 0);
 
 
         $resulta=mysqli_query($con,"SELECT * FROM trabajador WHERE idTrabajador='$idTrabajador'");
@@ -157,9 +158,9 @@ $pdf->SetFont('Arial');
 $pdf->Ln();
 $pdf->Cell(10,2,'R.U.T : '.$rut.'' ,0,1);
 $pdf->Ln();
-$pdf->Cell(10,2,'NOMBRE : '.$nombre.'',0,1);
+$pdf->Cell(10,2,'NOMBRE : '.iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $nombre).'',0,1);
 $pdf->Ln();
-$pdf->Cell(10,2,'APELLIDO : '.$apellido.'',0,1);
+$pdf->Cell(10,2,'APELLIDO : '.iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $apellido).'',0,1);
 $pdf->SetMargins(70, 25 , 30); 
 $pdf->Ln();
 $pdf->Image('../../trabajador/codigosQR/qr_'.$qrTrabajador.'.png',62,4,30);

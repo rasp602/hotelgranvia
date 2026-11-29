@@ -2,7 +2,7 @@
 date_default_timezone_set("America/Bogota");
 setlocale(LC_ALL,"es_ES");
 
-include('config.php');
+require_once __DIR__ . '/config.php';
                         
 $idEvento         = $_POST['idEvento'];
 $start            = $_REQUEST['start'];
@@ -11,12 +11,7 @@ $end              = $_REQUEST['end'];
 $fecha_fin        = date("Y-m-d", strtotime($end));  
 
 
-$UpdateProd = ("UPDATE eventoscalendar 
-    SET 
-        fecha_inicio ='$fecha_inicio',
-        fecha_fin ='$fecha_fin'
-
-    WHERE id='".$idEvento."' ");
-$result = mysqli_query($con, $UpdateProd);
-
-?>
+$idEvento = (int) $idEvento;
+$stmt = $con->prepare("UPDATE eventoscalendar SET fecha_inicio = ?, fecha_fin = ? WHERE id = ?");
+$stmt->bind_param('ssi', $fecha_inicio, $fecha_fin, $idEvento);
+$stmt->execute();

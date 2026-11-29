@@ -1,8 +1,8 @@
 <?php
-include_once '../../bd/conexion.php';
-$id=$_REQUEST['id'];
+include_once __DIR__ . '/../../bd/conexionLocal.php';
+$id=(int) ($_REQUEST['id'] ?? 0);
 
-mysqli_select_db($con,"ajax_demo");
+
 $sql="SELECT * FROM persona WHERE idPersona='$id'";
 $result = mysqli_query($con,$sql);
 

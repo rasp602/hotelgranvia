@@ -2,7 +2,7 @@
 date_default_timezone_set("America/Bogota");
 setlocale(LC_ALL,"es_ES");
 
-include('config.php');
+require_once __DIR__ . '/config.php';
                         
 $idEvento         = $_POST['idEvento'];
 
@@ -16,13 +16,7 @@ $fecha_fin1        = strtotime($seteando_f_final."+ 1 days");
 $fecha_fin         = date('Y-m-d', ($fecha_fin1));  
 $color_evento      = $_REQUEST['color_evento'];
 
-$UpdateProd = ("UPDATE eventoscalendar 
-    SET evento ='$evento',
-        fecha_inicio ='$fecha_inicio',
-        fecha_fin ='$fecha_fin',
-        color_evento ='$color_evento'
-    WHERE id='".$idEvento."' ");
-$result = mysqli_query($con, $UpdateProd);
-
-header("Location:index.php?ea=1");
-?>
+$idEvento = (int) $idEvento;
+$stmt = $con->prepare("UPDATE eventoscalendar SET evento = ?, fecha_inicio = ?, fecha_fin = ?, color_evento = ? WHERE id = ?");
+$stmt->bind_param('ssssi', $evento, $fecha_inicio, $fecha_fin, $color_evento, $idEvento);
+$stmt->execute();

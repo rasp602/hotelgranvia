@@ -3,7 +3,7 @@ date_default_timezone_set("America/Bogota");
 setlocale(LC_ALL,"es_ES");
 //$hora = date("g:i:A");
 
-require("config.php");
+require_once __DIR__ . '/config.php';
 $evento            = ucwords($_REQUEST['evento']);
 $idTrabajador            = $_REQUEST['idTrabajador'];
 
@@ -17,22 +17,8 @@ $fecha_fin         = date('Y-m-d', ($fecha_fin1));
 $color_evento      = $_REQUEST['color_evento'];
 
 
-$InsertNuevoEvento = "INSERT INTO eventoscalendar(
-      idTrabajador,
-      evento,
-      fecha_inicio,
-      fecha_fin,
-      color_evento
-      )
-    VALUES (
-      '" .$idTrabajador. "',
-      '" .$evento. "',
-      '". $fecha_inicio."',
-      '" .$fecha_fin. "',
-      '" .$color_evento. "'
-  )";
-$resultadoNuevoEvento = mysqli_query($con, $InsertNuevoEvento);
-// header('Location: index.php?e=1');
-
-
-?>
+$idTrabajador = (int) $idTrabajador;
+$tipo = $_REQUEST['tipo_evento'] ?? 'Descanso';
+$stmt = $con->prepare("INSERT INTO eventoscalendar (idTrabajador, evento, fecha_inicio, fecha_fin, color_evento, tipo_evento) VALUES (?, ?, ?, ?, ?, ?)");
+$stmt->bind_param('isssss', $idTrabajador, $evento, $fecha_inicio, $fecha_fin, $color_evento, $tipo);
+$stmt->execute();

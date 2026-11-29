@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../bd/asistencia.php';
 class Trabajador
 {
 	private $pdo;
@@ -23,6 +24,14 @@ class Trabajador
     public $sueldo;
     public $condicion;
 	public $tipo_evento;
+    public $evento;
+    public $fecha_inicio;
+    public $fecha_fin;
+    public $color_evento;
+    public $idUsuario;
+    public $id_user;
+    public $password;
+    public $nivel;
 
 	public $fichaPersonal;
 public $curriculum;
@@ -36,7 +45,7 @@ public $ultimoFiniquito;
 	{
 		try
 		{
-			$this->pdo = Database::Conectar();     
+			$this->pdo = new TrabajadorConexion(trabajadorConexionAsistencia());     
 		}
 		catch(Exception $e)
 		{
@@ -114,7 +123,7 @@ public $ultimoFiniquito;
 		{
 			$result = array();
 
-			$stm = $this->pdo->prepare("SELECT * FROM empresa ORDER BY idEmpresa");
+			$stm = Database::Conectar()->prepare("SELECT * FROM empresa ORDER BY idEmpresa");
 			$stm->execute();
 
 			return $stm->fetchAll(PDO::FETCH_OBJ);
@@ -216,7 +225,9 @@ public $ultimoFiniquito;
 		{
 
 
-		$sql = "INSERT INTO trabajador (idTrabajador, rutTrabajador, nombreTrabajador, apellidoTrabajador1, apellidoTrabajador2, fechaCreado, fotoTrabajador, qrTrabajador,genero,horaCreado,idHotel,estado,fechaIngreso,labor,jornada,diasTrabajo,sueldo,condicion) 
+		$conexion = trabajadorConexionAsistencia();
+        $conexion->begin_transaction();
+        $sql = "INSERT INTO trabajador (idTrabajador, rutTrabajador, nombreTrabajador, apellidoTrabajador1, apellidoTrabajador2, fechaCreado, fotoTrabajador, qrTrabajador,genero,horaCreado,idHotel,estado,fechaIngreso,labor,jornada,diasTrabajo,sueldo,condicion) 
 		        VALUES (?, ?, ?, ?, ?, ?, ?, ?,?,?,?,?,?,?,?,?,?,?)";
 	
 	 	
@@ -245,7 +256,8 @@ public $ultimoFiniquito;
                 )
 			);
 					  	
-		  	$ste= "INSERT INTO tblusuario (idUsuario,rut,nombre,apellido,fechacrea,genero) VALUES (?, ?, ?, ?, ?, ?)";
+		  	$idTrabajadorNuevo = $conexion->insert_id;
+        $ste= "INSERT INTO tblusuario (idUsuario,rut,nombre,apellido,fechacrea,genero) VALUES (?, ?, ?, ?, ?, ?)";
 
 
 			$this->pdo->prepare($ste)
@@ -260,10 +272,8 @@ public $ultimoFiniquito;
                    
                 )
                 );
-	$dato=$this->lafuncionTrabajador();
-$dato1=$this->lafuncionTrabajador1();
-		  	
-		  	$te= "INSERT INTO usuario (id_user,email,password,nivel,idUsuario,idTrabajador) VALUES (?, ?,?,?,'".$dato[0]."','".$dato1[0]."')";
+	$idUsuarioNuevo = $conexion->insert_id;
+        $te = "INSERT INTO usuario (id_user,email,password,nivel,idUsuario,idTrabajador) VALUES (?, ?, ?, ?, ?, ?)";
 
 
 			$this->pdo->prepare($te)
@@ -273,20 +283,24 @@ $dato1=$this->lafuncionTrabajador1();
 				   $data->rutTrabajador,
 				   $data->password="8cb2237d0679ca88db6464eac60da96345513964",
 				   $data->nivel="T",
+                   $idUsuarioNuevo,
+                   $idTrabajadorNuevo,
 				  
           
                    
                 )
                 );
 
-	return $lafuncionTrabajador; 
-	return $lafuncionTrabajador1; 
+	$conexion->commit();
+        return $idTrabajadorNuevo; 
 
 
 
 		} catch (Exception $e) 
 		{
-			die($e->getMessage());
+			if (isset($conexion)) $conexion->rollback();
+            error_log("Registro de trabajador: " . $e->getMessage());
+            throw $e;
 		}
 
 
@@ -446,9 +460,9 @@ public function ActualizarT($data)
 		 
 		try 
 		{
-			$stm = $this->pdo->prepare("SELECT MAX(idPersona)  as 'valor' FROM persona");
+			$stm = Database::Conectar()->prepare("SELECT MAX(idPersona)  as 'valor' FROM persona");
 
-			     	$stm->execute(array($idPersona));
+			     	$stm->execute();
 			 return $stm->fetch(PDO::FETCH_BOTH);
 		} catch (Exception $e) 
 		{
@@ -465,7 +479,7 @@ public function ActualizarT($data)
 		{
 			$stm = $this->pdo->prepare("SELECT MAX(idUsuario)  as 'valor' FROM tblusuario");
 
-			     	$stm->execute(array($idUsuario));
+			     	$stm->execute();
 			 return $stm->fetch(PDO::FETCH_BOTH);
 		} catch (Exception $e) 
 		{
@@ -482,7 +496,7 @@ public function ActualizarT($data)
 		{
 			$stm = $this->pdo->prepare("SELECT MAX(idTrabajador)  as 'valor1' FROM trabajador");
 
-			     	$stm->execute(array($idTrabajador));
+			     	$stm->execute();
 			 return $stm->fetch(PDO::FETCH_BOTH);
 		} catch (Exception $e) 
 		{

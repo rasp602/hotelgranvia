@@ -1,4 +1,6 @@
-<?php error_reporting(E_ERROR | E_PARSE); ?>
+<?php
+if (($_REQUEST['action'] ?? '') !== 'ajax') exit;
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,15 +14,17 @@
 <body>
 
 <?php
-include '../../bd/conexion.php';
+require_once __DIR__ . '/../bd/asistencia.php';
+$con = trabajadorConexionAsistencia();
+$mysqli = $con;
 
 $action = (isset($_REQUEST['action']) && $_REQUEST['action'] != NULL) ? $_REQUEST['action'] : '';
 
 if ($action == 'ajax') {
 
-    include 'pagination_tipoA.php';
+    include __DIR__ . '/pagination_tipoA.php';
 
-    $page = (isset($_REQUEST['page']) && !empty($_REQUEST['page'])) ? $_REQUEST['page'] : 1;
+    $page = (isset($_REQUEST['page']) && !empty($_REQUEST['page'])) ? max(1, (int) $_REQUEST['page']) : 1;
     $per_page = 20;
     $adjacents = 4;
     $offset = ($page - 1) * $per_page;
@@ -62,6 +66,7 @@ if ($action == 'ajax') {
         $conditions[] = "trabajador.fechaIngreso >= '$desde'";
     }
 
+    if ($desde == "" && $hasta != "") { $conditions[] = "trabajador.fechaIngreso <= '$hasta'"; }
     if ($desde != "" && $hasta != "") {
         $conditions[] = "trabajador.fechaIngreso BETWEEN '$desde' AND '$hasta'";
     }
@@ -169,11 +174,11 @@ if ($action == 'ajax') {
                 ?>
 
                     <tr>
-                        <td class="contenidoTabla"><?php echo utf8_encode($row['rutTrabajador']); ?></td>
-                        <td class="contenidoTabla"><?php echo utf8_encode($row['nombreTrabajador']); ?></td>
-                        <td class="contenidoTabla"><?php echo utf8_encode($row['apellidoTrabajador1']); ?></td>
-                        <td class="contenidoTabla"><?php echo utf8_encode($row['apellidoTrabajador2']); ?></td>
-                        <td class="contenidoTabla"><?php echo utf8_encode($newDate); ?></td>
+                        <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($row['rutTrabajador']), ENT_QUOTES, 'UTF-8'); ?></td>
+                        <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($row['nombreTrabajador']), ENT_QUOTES, 'UTF-8'); ?></td>
+                        <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($row['apellidoTrabajador1']), ENT_QUOTES, 'UTF-8'); ?></td>
+                        <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($row['apellidoTrabajador2']), ENT_QUOTES, 'UTF-8'); ?></td>
+                        <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($newDate), ENT_QUOTES, 'UTF-8'); ?></td>
 
                         <td class="contenidoTabla">
                             <?php
@@ -197,10 +202,10 @@ if ($action == 'ajax') {
                             ?>
                         </td>
 
-                        <td class="contenidoTabla"><?php echo utf8_encode($row['labor']); ?></td>
-                        <td class="contenidoTabla"><?php echo utf8_encode($row['nombreHotel']); ?></td>
-                        <td class="contenidoTabla"><?php echo utf8_encode($row['qrTrabajador']); ?></td>
-                        <td class="contenidoTabla"><?php echo utf8_encode($row['estado']); ?></td>
+                        <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($row['labor']), ENT_QUOTES, 'UTF-8'); ?></td>
+                        <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($row['nombreHotel']), ENT_QUOTES, 'UTF-8'); ?></td>
+                        <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($row['qrTrabajador']), ENT_QUOTES, 'UTF-8'); ?></td>
+                        <td class="contenidoTabla"><?php echo htmlspecialchars((string) ($row['estado']), ENT_QUOTES, 'UTF-8'); ?></td>
 
                         <td class="contenidoTabla">
                             <a href="?c=trabajador&a=crud2&idTrabajador=<?php echo $row['idTrabajador']; ?>">

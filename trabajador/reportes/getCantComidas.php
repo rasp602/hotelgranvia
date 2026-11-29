@@ -1,9 +1,9 @@
 <?php
-include '../../bd/conexion.php'; //incluir el archivo de conexion
-$id=$_REQUEST['id'];
+include __DIR__ . '/../../bd/conexionLocal.php'; //incluir el archivo de conexion
+$id=(int) ($_REQUEST['id'] ?? 0);
 
 
-mysqli_select_db($con,"ajax_demo");
+
 
 		$query = mysqli_query($con,"SELECT count(*) AS cantidad FROM comida WHERE idComida!='$id'");	
 	

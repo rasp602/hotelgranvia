@@ -12,9 +12,9 @@
 
 
 <?php
-$trabajador= $_REQUEST['idTrabajador'];
+$trabajador = (int) ($_REQUEST['idTrabajador'] ?? 0);
 
-include('config.php');
+require_once __DIR__ . '/config.php';
 
   $SqlEventos   = ("SELECT * FROM eventoscalendar WHERE idTrabajador = $trabajador");
   $resulEventos = mysqli_query($con, $SqlEventos);
@@ -23,7 +23,7 @@ include('config.php');
 
 
 
-  <form name="formEvento" id="formEvento" action="?c=trabajador&a=DescansoGuardar&idTrabajador=$trabajador" class="form-horizontal" method="POST">
+  <form name="formEvento" id="formEvento" action="?c=trabajador&a=DescansoGuardar&idTrabajador=<?php echo $trabajador; ?>" class="form-horizontal" method="POST">
     <div class="form-group">     
       <div class="col-sm-10">
              
@@ -46,17 +46,14 @@ include('config.php');
           <select  name="idTrabajador" id="idTrabajador" class="form-control  input-sm selectpicker" data-show-subtext="true" data-live-search="true" readonly>
 
             <?php
-            include "trabajador/descanso/db.php";
+            require_once __DIR__ . "/db.php";
             $con = connect();
-            if (!$con->set_charset("utf8")) {//asignamos la codificación comprobando que no falle
-                   die("Error cargando el conjunto de caracteres utf8");
-            }
             $consulta = "SELECT * FROM trabajador where idTrabajador = $trabajador";
             $resultado = mysqli_query($con , $consulta);
             $contador=0;
 
             while($misdatos = mysqli_fetch_assoc($resultado)){ $contador++;?>
-            <option value="<?php echo $misdatos["idTrabajador"]; ?>"data-subtext=""><?php echo $misdatos["nombreTrabajador"]." ".$misdatos["apellidoTrabajador1"]; ?></option>
+            <option value="<?php echo $misdatos["idTrabajador"]; ?>"data-subtext=""><?php echo htmlspecialchars($misdatos["nombreTrabajador"]." ".$misdatos["apellidoTrabajador1"], ENT_QUOTES, "UTF-8"); ?></option>
             <?php }?>          
           </select>  
           </div>
@@ -97,7 +94,7 @@ include('config.php');
 
 <?php  
   /*include('modalNuevoEvento.php');*/
-  include('modalUpdateEvento.php');
+  include __DIR__ . '/modalUpdateEvento.php';
 ?>
 
 
@@ -147,12 +144,12 @@ $(document).ready(function() {
       <?php
        while($dataEvento = mysqli_fetch_array($resulEventos)){ ?>
           {
-          _id: '<?php echo $dataEvento['id']; ?>',
-          idTrabajador: '<?php echo $dataEvento['idTrabajador']; ?>',
-          title: '<?php echo $dataEvento['evento']; ?>',
-          start: '<?php echo $dataEvento['fecha_inicio']; ?>',
-          end:   '<?php echo $dataEvento['fecha_fin']; ?>',
-          color: '<?php echo $dataEvento['color_evento']; ?>'
+          _id: <?php echo json_encode($dataEvento['id'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>,
+          idTrabajador: <?php echo json_encode($dataEvento['idTrabajador'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>,
+          title: <?php echo json_encode($dataEvento['evento'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>,
+          start: <?php echo json_encode($dataEvento['fecha_inicio'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>,
+          end:   <?php echo json_encode($dataEvento['fecha_fin'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>,
+          color: <?php echo json_encode($dataEvento['color_evento'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>
           },
         <?php } ?>
     ],
@@ -195,7 +192,7 @@ eventRender: function(event, element) {
 eventDrop: function (event, delta) {
   var idEvento = event._id;
   var start = (event.start.format('DD-MM-YYYY'));
-  var end = (event.start.format("DD-MM-YYYY"));
+  var end = (event.end || event.start).format('DD-MM-YYYY');
 
     $.ajax({
         url: 'trabajador/descanso/drag_drop_evento.php',
@@ -213,7 +210,7 @@ eventClick:function(event){
     $('input[name=idEvento').val(idEvento);
     $('input[name=evento').val(event.title);
     $('input[name=fecha_inicio').val(event.start.format('DD-MM-YYYY'));
-    $('input[name=fecha_fin').val(event.end.format('DD-MM-YYYY'));
+    $('input[name=fecha_fin').val((event.end || event.start).format('DD-MM-YYYY'));
 
     $("#modalUpdateEvento").modal();
   },

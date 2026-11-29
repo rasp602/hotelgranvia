@@ -1,55 +1,25 @@
 <?php
 	//Incluimos librería y archivo de conexión
 	require 'Classes/PHPExcel.php';
-	require '../../bd/conexion.php';
+	require_once __DIR__ . '/../bd/asistencia.php';
+$con = trabajadorConexionAsistencia();
+$mysqli = $con;
 	
 
 
-    $id_user = $_REQUEST['id_user'];
-$rutTrabajador = $_REQUEST["rutTrabajador"];
-$nombreTrabajador = $_REQUEST["nombreTrabajador"];
-$genero = $_REQUEST["genero"];
-$estado = $_REQUEST["estado"];
-$desde = $_REQUEST["desde"];
-$hasta = $_REQUEST["hasta"];
-$idHotel = $_REQUEST["idHotel"];
-$fecha1= Date('3000-01-01');
-
-
-if ($rutTrabajador!="") {
-    $where="where rutTrabajador LIKE'%".$rutTrabajador."%'";
-
+    $id_user = (string) ($_REQUEST['id_user'] ?? '');
+$conditions = [];
+foreach (['rutTrabajador','nombreTrabajador','genero','estado','desde','hasta','idHotel'] as $key) {
+    $$key = $con->real_escape_string(trim((string) ($_REQUEST[$key] ?? '')));
 }
-
-if ($nombreTrabajador!="") {
-    $where="where nombreTrabajador LIKE'%".$nombreTrabajador."%' OR apellidoTrabajador1 LIKE'%".$nombreTrabajador."%' OR rutTrabajador LIKE'%".$nombreTrabajador."%' ";
-
-}
-
-if ($idHotel!="") {
-    $where="where hotel.idHotel LIKE'%".$idHotel."%'";
-
-}
-
-if ($rutTrabajador=="" && $genero=="M") {
-    $where="where genero ='".$genero."'";
-
-}
-if ($rutTrabajador=="" && $genero=="F") {
-    $where="where genero ='".$genero."'";
-
-}
-
-if ($desde!="" && $hasta=="") {
-    $where="where fechaIngreso BETWEEN '".$desde."' AND '".$fecha1."'";
-
-}
-
-if ($desde!="" && $hasta!="") {
-    $where="where fechaIngreso BETWEEN '".$desde."' AND '".$hasta."'";
-
-}
-
+if ($rutTrabajador !== '') $conditions[] = "trabajador.rutTrabajador LIKE '%$rutTrabajador%'";
+if ($nombreTrabajador !== '') $conditions[] = "(trabajador.nombreTrabajador LIKE '%$nombreTrabajador%' OR trabajador.apellidoTrabajador1 LIKE '%$nombreTrabajador%' OR trabajador.apellidoTrabajador2 LIKE '%$nombreTrabajador%' OR trabajador.rutTrabajador LIKE '%$nombreTrabajador%')";
+if ($genero !== '') $conditions[] = "trabajador.genero = '$genero'";
+if ($estado !== '') $conditions[] = "trabajador.estado = '$estado'";
+if ($desde !== '') $conditions[] = "trabajador.fechaIngreso >= '$desde'";
+if ($hasta !== '') $conditions[] = "trabajador.fechaIngreso <= '$hasta'";
+if ($idHotel !== '' && $idHotel !== '0') $conditions[] = "trabajador.idHotel = '$idHotel'";
+$where = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
 
 date_default_timezone_set("America/Santiago");
 $hora=date('H:i:s');
@@ -78,7 +48,7 @@ $sql ="SELECT
 
 		FROM trabajador 
 		INNER JOIN hotel ON trabajador.idHotel=hotel.idHotel
-		$where and trabajador.estado='A' ORDER by trabajador.idTrabajador ASC";
+		$where ORDER by trabajador.idTrabajador ASC";
 
 	//Consulta
 

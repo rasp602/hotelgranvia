@@ -1,7 +1,8 @@
 <?php
 require('../../fpdf/fpdf.php');
-require('../../bd/database.php');
-require('../../bd/conexion.php');
+require_once __DIR__ . '/../bd/asistencia.php';
+$con = trabajadorConexionAsistencia();
+$mysqli = $con;
 
 class PDF extends FPDF
 {
@@ -163,64 +164,19 @@ function Footer()
     $pdf->AddPage();
     $pdf->SetMargins(10,20,20);
 
-$fechaInicio=Date('2000-01-01');
-$fechaFin=Date('3000-01-01');
-$rutTrabajador = $_REQUEST["rutTrabajador"];
-$nombreTrabajador = $_REQUEST["nombreTrabajador"];
-$genero = $_REQUEST["genero"];
-$desde = $_REQUEST["desde"];
-$hasta = $_REQUEST["hasta"]; 
-$idHotel= $_REQUEST["idHotel"]; 
-$estado= $_REQUEST["estado"]; 
-$fecha1= Date('3000-01-01');
-$where="";
-
-
-if ($rutTrabajador=="" && $nombreTrabajador=="" && $idHotel=="0" && $estado=="" && $desde=="" && $hasta="") {
-$where="where trabajador.estado LIKE 'A' and hotel.idHotel!=''";
+$conditions = [];
+foreach (['rutTrabajador','nombreTrabajador','genero','estado','desde','hasta','idHotel'] as $key) {
+    $$key = $con->real_escape_string(trim((string) ($_REQUEST[$key] ?? '')));
 }
+if ($rutTrabajador !== '') $conditions[] = "trabajador.rutTrabajador LIKE '%$rutTrabajador%'";
+if ($nombreTrabajador !== '') $conditions[] = "(trabajador.nombreTrabajador LIKE '%$nombreTrabajador%' OR trabajador.apellidoTrabajador1 LIKE '%$nombreTrabajador%' OR trabajador.apellidoTrabajador2 LIKE '%$nombreTrabajador%' OR trabajador.rutTrabajador LIKE '%$nombreTrabajador%')";
+if ($genero !== '') $conditions[] = "trabajador.genero = '$genero'";
+if ($estado !== '') $conditions[] = "trabajador.estado = '$estado'";
+if ($desde !== '') $conditions[] = "trabajador.fechaIngreso >= '$desde'";
+if ($hasta !== '') $conditions[] = "trabajador.fechaIngreso <= '$hasta'";
+if ($idHotel !== '' && $idHotel !== '0') $conditions[] = "trabajador.idHotel = '$idHotel'";
+$where = $conditions ? 'WHERE ' . implode(' AND ', $conditions) : '';
 
-
-if ($rutTrabajador!="") {
-    $where="where trabajador.estado LIKE 'A' and rutTrabajador LIKE'%".$rutTrabajador."%'";
-
-}
-
-if ($nombreTrabajador!="") {
-    $where="where trabajador.estado LIKE 'A' and nombreTrabajador LIKE'%".$nombreTrabajador."%'";
-
-}
-
-if ($idHotel!="0") {
-    $where="where trabajador.estado LIKE 'A' and hotel.idHotel LIKE'%".$idHotel."%'";
-
-}
-
-
-if ($estado!="") {
-    $where="where trabajador.estado LIKE 'A' and vtrabajador.estado LIKE'%".$estado."%'";
-
-}
-
-
-if ($rutTrabajador=="" && $genero=="M") {
-    $where="where trabajador.estado LIKE 'A' and trabajador.genero ='".$genero."'";
-
-}
-if ($rutTrabajador=="" && $genero=="F") {
-    $where="where trabajador.estado LIKE 'A' and trabajador.genero ='".$genero."'";
-
-}
-
-if ($desde!="" && $hasta=="") {
-    $where="where trabajador.estado LIKE 'A' and fechaIngreso BETWEEN '".$desde."' AND '".$fecha1."'";
-
-}
-
-if ($desde!="" && $hasta!="") {
-    $where="where trabajador.estado LIKE 'A' and fechaIngreso BETWEEN '".$desde."' AND '".$hasta."'";
-
-}
 $query3 = mysqli_query($con,"SELECT 
 
         trabajador.idTrabajador,
@@ -248,7 +204,7 @@ $query3 = mysqli_query($con,"SELECT
 
  FROM trabajador 
  INNER JOIN hotel ON trabajador.idHotel=hotel.idHotel
- $where and trabajador.estado='A' ORDER by hotel.idHotel,trabajador.labor ASC");
+ $where ORDER by hotel.idHotel,trabajador.labor ASC");
 
 
 $numfilas = mysqli_num_rows($query3);
@@ -270,7 +226,7 @@ for ($i=1; $i<=$numfilas; $i++)
                 $pdf->SetAligns(['C', 'L', 'L','L','C','L','C','C','C']);
                 $pdf->SetFillColor(255, 255, 255);
                 $pdf->SetTextColor(0);
-                $pdf->Row(array($i,$fila['rutTrabajador'],$fila['nombreTrabajador'],$fila['apellidoTrabajador1']." ".$fila['apellidoTrabajador2'] ,$genero,$fila['labor'],$newDate1,$fila['nombreHotel'],$espacio));
+                $pdf->Row(array($i,iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $fila['rutTrabajador']),iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $fila['nombreTrabajador']),iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $fila['apellidoTrabajador1'])." ".iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $fila['apellidoTrabajador2']) ,$genero,iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $fila['labor']),$newDate1,iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $fila['nombreHotel']),$espacio));
  
          }
 
