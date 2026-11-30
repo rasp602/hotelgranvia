@@ -1,7 +1,8 @@
 <?php
 require('../../fpdf/fpdf.php');
-require('../../bd/database.php');
-require('../../bd/conexionLocal.php');
+require_once __DIR__ . '/../bd/hoteleria.php';
+$con = personaConexionHoteleria();
+$mysqli = $con;
 
 class PDF extends FPDF
 {
@@ -163,72 +164,10 @@ function Footer()
     $pdf->AddPage();
     $pdf->SetMargins(10,20,20);
 
-$fechaInicio=Date('0000-00-00');
-$fechaFin=Date('3000-01-01');
+[$where, $types, $params] = personaFiltros($_REQUEST);
+$id_user = (string) ($_REQUEST['id_user'] ?? '');
 
-$campo = $_REQUEST["campo"];
-$genero = $_REQUEST["genero"];
-$desde = $_REQUEST["desde"];
-$hasta = $_REQUEST["hasta"]; 
-$idEmpresa = $_REQUEST["idEmpresa"]; 
-
-    $where="where fechaCreado BETWEEN '".$fechaInicio."' AND '".$fechaFin."'";
-
-
-
-
-$fecha1= Date('3000-01-01');
-
-
-
-if ($campo!="") {
-    $where="where nombresPersona LIKE'%".$campo."%'";
-
-}
-
-if ($genero!="" && $campo=="" && $idEmpresa=="" ) {
-    $where="where genero ='".$genero."'";
-
-}
-
-
-if ($desde!="" && $hasta=="") {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$fecha1."'";
-
-}
-
-if ($desde!="" && $hasta!="" && $campo=="" && $nombresPersona=="" && $idEmpresa=="" && $genero=="") {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$hasta."'";
-
-}
-
-if ($desde!="" && $hasta!="" && $genero!="" && $idEmpresa!="") {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$hasta."' AND genero ='".$genero."' AND empresa.idEmpresa LIKE'%".$idEmpresa."%'";
- 
-}
-
-if ($desde!="" && $hasta!="" && $genero!="" && $idEmpresa=="") {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$hasta."' AND genero ='".$genero."'";
-
-}
-
-if ($desde!="" && $hasta!="" && $idEmpresa!="" ) {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$hasta."' AND empresa.idEmpresa LIKE'%".$idEmpresa."%'";
-
-}
-
-if ($idEmpresa!=""  && $genero==""&& $desde=="" && $hasta=="") {
-    $where="where empresa.idEmpresa LIKE'%".$idEmpresa."%'";
-
-}
-
-if ($idEmpresa!="" && $genero!="" && $desde=="" && $hasta=="") {
-    $where="where persona.idEmpresa LIKE'%".$idEmpresa."%' and persona.genero ='".$genero."'";
-
-}  
-
-
-$query3 = mysqli_query($con,"SELECT 
+$query3 = personaConsulta($con,"SELECT 
 
         persona.idPersona,
         persona.rutPersona,
@@ -247,8 +186,8 @@ $query3 = mysqli_query($con,"SELECT
 
 
  FROM persona 
-INNER JOIN empresa ON persona.idEmpresa=empresa.idEmpresa
- $where ORDER by idPersona DESC");
+LEFT JOIN empresa ON persona.idEmpresa=empresa.idEmpresa
+ $where ORDER by persona.idPersona DESC", $types, $params);
 
 
 
@@ -270,7 +209,7 @@ for ($i=1; $i<=$numfilas; $i++)
                 $pdf->SetAligns(['C', 'C', 'C','C','C','C','C','C','C','C']);
                 $pdf->SetFillColor(255, 255, 255);
                 $pdf->SetTextColor(0);
-                $pdf->Row(array($i,$fila['rutPersona'],$fila['nombresPersona'],$fila['apellidoPersona1']." ".$fila['apellidoPersona2'] ,$fechaCreado,$horaCreado,$genero,$fila['nombreEmpresa'],$espacio));
+                $pdf->Row(array($i,iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $fila['rutPersona']),iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $fila['nombresPersona']),iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $fila['apellidoPersona1'])." ".iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $fila['apellidoPersona2']) ,$fechaCreado,$horaCreado,$genero,iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $fila['nombreEmpresa']),$espacio));
  
          }
 

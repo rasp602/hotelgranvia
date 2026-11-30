@@ -1,134 +1,30 @@
 <?php
-/*
-* Script: Cargar datos de lado del servidor con PHP y MySQL
-* Autor: Marco Robles
-* Team: Códigos de Programación
-*/
-
-
-
-require '../../bd/config.php';
-
-/* Un arreglo de las columnas a mostrar en la tabla */
-$columns = ['idPersona','rutPersona', 'nombresPersona', 'apellidoPersona1', 'apellidoPersona2', 'persona.fechaCreado', 'horaCreado', 'genero', 'nombreEmpresa', 'qrPersona','empresa.idEmpresa'];
-
-/* Nombre de la tabla */
-$table = "persona";
-
-$id = 'idPersona';
-
-$campo = isset($_POST['campo']) ? $conn->real_escape_string($_POST['campo']) : null;
-$genero = isset($_POST['genero']) ? $conn->real_escape_string($_POST['genero']) : null;
-$idEmpresa = isset($_POST['idEmpresa']) ? $conn->real_escape_string($_POST['idEmpresa']) : null;
-$desde = isset($_POST['desde']) ? $conn->real_escape_string($_POST['desde']) : null;
-$hasta = isset($_POST['hasta']) ? $conn->real_escape_string($_POST['hasta']) : null;
-
-/* Filtrado */
-$where = '';
-
-/*if ($campo != null ) {
-    $where = "WHERE (";
-
-    $cont = count($columns);
-    for ($i = 0; $i < $cont; $i++) {
-
-        $where .= $columns[$i] . " LIKE '%" . $campo . "%' OR ";
-    }
-    $where = substr_replace($where, "", -3);
-    $where .= ")";
-}
-
-*/
-if ($genero != null) {
-    $where = "WHERE (";
-
-        $where .= "persona.genero" . " LIKE '%" . $genero . "%' OR ";
-    
-    $where = substr_replace($where, "", -3);
-    $where .= ")";
-}
-
-
-if ($campo != null) {
-  
-    $where = "WHERE (";   
-       $where .= "persona.nombresPersona" . " LIKE '%" . $campo . "%' OR "; 
-    $where = substr_replace($where, "", -3);
-    $where .= ")";
-}
-
-
-if ($idEmpresa != null) {
-
-    $where = "WHERE (";   
-        $where .= "empresa.idEmpresa" . " LIKE'%" . $idEmpresa . "%' OR ";    
-    $where = substr_replace($where, "", -3);
-    $where .= ")";
-}
-
-if ($desde != null) {
-    $where = "WHERE (";   
-        $where .= "persona.fechaCreado" . " LIKE'%" . $desde . "%' OR ";    
-    $where = substr_replace($where, "", -3);
-    $where .= ")";
-}
-elseif ($desde != null && $hasta != null) {
-    $where = "WHERE (";   
-        $where .= ".persona.fechaCreado BETWEEN $desde AND  $desde  ";    
-    $where = substr_replace($where, "", -3);
-    $where .= ")";
-}
-
-
-
-/* Limit */
-$limit = isset($_POST['registros']) ? $conn->real_escape_string($_POST['registros']) : 10;
-$pagina = isset($_POST['pagina']) ? $conn->real_escape_string($_POST['pagina']) : 0;
-
-if (!$pagina) {
-    $inicio = 0;
-    $pagina = 1;
-} else {
+header('Content-Type: application/json; charset=utf-8');
+require_once __DIR__ . '/../bd/hoteleria.php';
+try {
+    $conn = personaConexionHoteleria();
+    [$where, $types, $params] = personaFiltros($_POST);
+    $limit = (int) ($_POST['registros'] ?? 10);
+    if (!in_array($limit, [10, 20, 25, 50, 100], true)) $limit = 10;
+    $pagina = max(1, (int) ($_POST['pagina'] ?? 1));
+    $from = ' FROM persona LEFT JOIN empresa ON persona.idEmpresa = empresa.idEmpresa';
+    $totalRegistros = (int) $conn->query('SELECT COUNT(*) FROM persona')->fetch_row()[0];
+    $totalFiltro = (int) personaConsulta($conn, 'SELECT COUNT(*)' . $from . $where, $types, $params)->fetch_row()[0];
+    $pagina = min($pagina, max(1, (int) ceil($totalFiltro / $limit)));
     $inicio = ($pagina - 1) * $limit;
+    $columns = ['persona.idPersona','persona.rutPersona','persona.nombresPersona','persona.fechaCreado','persona.horaCreado','persona.genero','empresa.nombreEmpresa','persona.qrPersona'];
+    $order = $columns[(int) ($_POST['orderCol'] ?? 0)] ?? $columns[0];
+    $direction = strtolower((string) ($_POST['orderType'] ?? 'asc')) === 'desc' ? 'DESC' : 'ASC';
+    $params[] = $inicio;
+    $params[] = $limit;
+    $resultado = personaConsulta($conn, "SELECT persona.*, empresa.nombreEmpresa" . $from . $where . " ORDER BY $order $direction, persona.idPersona LIMIT ?, ?", $types . 'ii', $params);
+    $num_rows = $resultado->num_rows;
+} catch (Throwable $e) {
+    error_log('Personas JSON: ' . $e->getMessage());
+    http_response_code(500);
+    echo json_encode(['totalRegistros'=>0,'totalFiltro'=>0,'data'=>'<tr><td colspan="10">No se pudo consultar personas.</td></tr>','paginacion'=>'']);
+    exit;
 }
-
-$sLimit = "LIMIT $inicio , $limit";
-
-/**
- * Ordenamiento
- */
-
- $sOrder = "";
- if(isset($_POST['orderCol'])){
-    $orderCol = $_POST['orderCol'];
-    $oderType = isset($_POST['orderType']) ? $_POST['orderType'] : 'asc';
-    
-    $sOrder = "ORDER BY ". $columns[intval($orderCol)] . ' ' . $oderType;
- }
-
-
-/* Consulta */
-$sql = "SELECT SQL_CALC_FOUND_ROWS " . implode(", ", $columns) . "
-FROM $table INNER JOIN empresa ON persona.idEmpresa=empresa.idEmpresa
-
-$where
-$sOrder
-$sLimit";
-$resultado = $conn->query($sql);
-$num_rows = $resultado->num_rows;
-
-/* Consulta para total de registro filtrados */
-$sqlFiltro = "SELECT FOUND_ROWS()";
-$resFiltro = $conn->query($sqlFiltro);
-$row_filtro = $resFiltro->fetch_array();
-$totalFiltro = $row_filtro[0];
-
-/* Consulta para total de registro filtrados */
-$sqlTotal = "SELECT count($id) FROM $table ";
-$resTotal = $conn->query($sqlTotal);
-$row_total = $resTotal->fetch_array();
-$totalRegistros = $row_total[0];
-
 /* Mostrado resultados */
 $output = [];
 $output['totalRegistros'] = $totalRegistros;
@@ -139,28 +35,28 @@ $output['paginacion'] = '';
 if ($num_rows > 0) {
     while ($row = $resultado->fetch_assoc()) {
         $output['data'] .= '<tr>';
-        $output['data'] .= '<td>' . $row['idPersona'] . '</td>';
-        $output['data'] .= '<td>' . $row['rutPersona'] . '</td>';
-        $output['data'] .= '<td align="left">' . $row['nombresPersona'] . ' '.$row['apellidoPersona1'] . ' '.$row['apellidoPersona2'] .'</td>';
-        $output['data'] .= '<td>' . $row['fechaCreado'] . '</td>';
-        $output['data'] .= '<td>' . $row['horaCreado'] . '</td>';
-        $output['data'] .= '<td>' . $row['genero'] . '</td>';
-        $output['data'] .= '<td>' . $row['nombreEmpresa'] . '</td>';
-        $output['data'] .= '<td>' . $row['qrPersona'] . '</td>';
+        $output['data'] .= '<td>' . personaEsc($row['idPersona']) . '</td>';
+        $output['data'] .= '<td>' . personaEsc($row['rutPersona']) . '</td>';
+        $output['data'] .= '<td align="left">' . personaEsc($row['nombresPersona']) . ' '.personaEsc($row['apellidoPersona1']) . ' '.personaEsc($row['apellidoPersona2']) .'</td>';
+        $output['data'] .= '<td>' . personaEsc($row['fechaCreado']) . '</td>';
+        $output['data'] .= '<td>' . personaEsc($row['horaCreado']) . '</td>';
+        $output['data'] .= '<td>' . personaEsc($row['genero']) . '</td>';
+        $output['data'] .= '<td>' . personaEsc($row['nombreEmpresa']) . '</td>';
+        $output['data'] .= '<td>' . personaEsc($row['qrPersona']) . '</td>';
 
 
-        $output['data'] .= '<td><a class="glyphicon glyphicon-edit" href="?c=persona&a=Crud1&idPersona=' . $row['idPersona'] . '"></a></td>';
-        $output['data'] .= "<td><a class='glyphicon glyphicon-trash' href='?c=persona&a=Eliminar&idPersona=" . $row['idPersona'] . "' onclick='javascript:return confirm('¿Seguro de eliminar este registro?');'></a></td>";
+        $output['data'] .= '<td><a class="glyphicon glyphicon-edit" href="?c=persona&a=Crud1&idPersona=' . personaEsc($row['idPersona']) . '"></a></td>';
+        $output['data'] .= "<td><a class='glyphicon glyphicon-trash' href='?c=persona&a=Eliminar&idPersona=" . personaEsc($row['idPersona']) . "' onclick=\"return confirm('¿Seguro de eliminar este registro?');\"></a></td>";
         $output['data'] .= '</tr>';
     }
 } else {
     $output['data'] .= '<tr>';
-    $output['data'] .= '<td colspan="7">Sin resultados</td>';
+    $output['data'] .= '<td colspan="10">Sin resultados</td>';
     $output['data'] .= '</tr>';
 }
 
-if ($output['totalRegistros'] > 0) {
-    $totalPaginas = ceil($output['totalRegistros'] / $limit);
+if ($output['totalFiltro'] > 0) {
+    $totalPaginas = ceil($output['totalFiltro'] / $limit);
 
     $output['paginacion'] .= '<nav>';
     $output['paginacion'] .= '<ul class="pagination">';

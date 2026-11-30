@@ -1,157 +1,33 @@
-<?php     error_reporting(E_ERROR | E_PARSE); // Desactiva la notificación y warnings de error en php. ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css">
-  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
-  <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.min.js"></script>
-</head>
-
-<body>
-  
 <?php
-include '../../bd/conexionLocal.php'; //incluir el archivo de conexion
-
-	$action = (isset($_REQUEST['action'])&& $_REQUEST['action'] !=NULL)?$_REQUEST['action']:'';
-	if($action == 'ajax'){
-		include 'pagination_persona.php'; //incluir el archivo de paginación
-
-		//las variables de paginación
-		$page = (isset($_REQUEST['page']) && !empty($_REQUEST['page']))?$_REQUEST['page']:1;
-		$per_page = 20; //la cantidad de registros que desea mostrar
-		$adjacents  = 4; //brecha entre páginas después de varios adyacentes
-		$offset = ($page - 1) * $per_page;
-		
-$usuario = $_REQUEST['id_user'];
-$where="";
-$rutPersona = $_REQUEST["rutPersona"];
-$nombresPersona = $_REQUEST["nombresPersona"];
-$genero = $_REQUEST["genero"];
-$estado = $_REQUEST["estado"];
-$desde = $_REQUEST["desde"];
-$hasta = $_REQUEST["hasta"];
-$idEmpresa = $_REQUEST["idEmpresa"];
-$fecha1= Date('3000-01-01');
-/*
-echo "idMaquina:". $idMaquina;
-echo "tipoA". $tipoA;  
-
-
-$fecha2= Date('3000-12-31');
-
-echo "fecha 1:".$fecha1;
-echo "fecha 2:".$fecha2;
-*/
-
-if ($rutPersona!="") {
-    $where="where persona.rutPersona LIKE'%".$rutPersona."%'";
- // echo "Busca Rut"; 
+if (($_REQUEST['action'] ?? '') !== 'ajax') exit;
+require_once __DIR__ . '/../bd/hoteleria.php';
+require_once __DIR__ . '/pagination_persona.php';
+try {
+    $con = personaConexionHoteleria();
+    [$where, $types, $params] = personaFiltros($_REQUEST);
+    $page = max(1, (int) ($_REQUEST['page'] ?? 1));
+    $per_page = (int) ($_REQUEST['registros'] ?? 20);
+    if (!in_array($per_page, [10, 20, 25, 50, 100], true)) $per_page = 20;
+    $adjacents = 4;
+    $reload = 'index.php';
+    $from = " FROM persona LEFT JOIN empresa ON persona.idEmpresa = empresa.idEmpresa
+        LEFT JOIN contrato ON persona.idContrato = contrato.idContrato";
+    // COUNT solo: compatible con ONLY_FULL_GROUP_BY.
+    $numrows1 = (int) personaConsulta($con, 'SELECT COUNT(*) AS numrows1' . $from . $where, $types, $params)->fetch_assoc()['numrows1'];
+    $total_pages = (int) ceil($numrows1 / $per_page);
+    $page = min($page, max(1, $total_pages));
+    $offset = ($page - 1) * $per_page;
+    $params[] = $offset;
+    $params[] = $per_page;
+    $query = personaConsulta($con, "SELECT persona.*, empresa.nombreEmpresa, contrato.nombreContrato"
+        . $from . $where . " ORDER BY persona.idPersona LIMIT ?, ?", $types . 'ii', $params);
+} catch (Throwable $e) {
+    error_log('Listado personas: ' . $e->getMessage());
+    http_response_code(500);
+    echo '<div class="alert alert-danger">No se pudo consultar el listado de personas. Revise los filtros y el registro de errores de PHP.</div>';
+    exit;
 }
-list($nombre, $apellido) = explode(" ", $nombresPersona);
-if ($nombresPersona!="") {
-       $where="where persona.nombresPersona LIKE'%".$nombre."%' and apellidoPersona1 LIKE'%".$apellido."%'";
- // echo "Busca nombre y apellido"; 
-}
-
-if ($genero!="" && $rutPersona=="" && $idEmpresa=="" ) {
-    $where="where genero ='".$genero."'";
-  //echo "Busca genero solo"; 
-}
-
-
-if ($desde!="" && $hasta=="") {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$fecha1."'";
-  //echo "Busca fechas"; 
-}
-
-if ($desde!="" && $hasta!="" && $rutPersona=="" && $nombresPersona=="" && $idEmpresa=="" && $genero=="") {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$hasta."'";
- // echo "Busca fechas"; 
-}
-
-if ($desde!="" && $hasta!="" && $genero!="" && $idEmpresa!="") {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$hasta."' AND genero ='".$genero."' AND empresa.idEmpresa = '".$idEmpresa."'";
- // echo "Busca fechas con genero y empresa"; 
-}
-
-if ($desde!="" && $hasta!="" && $genero!="" && $idEmpresa=="") {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$hasta."' AND genero ='".$genero."'";
-  //echo "Busca fechas con genero"; 
-}
-
-if ($desde!="" && $hasta!="" && $idEmpresa!="" ) {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$hasta."' AND persona.idEmpresa = '".$idEmpresa."'";
- // echo "Busca fechas con empresa"; 
-}
-
-if ($idEmpresa!=""  && $genero==""&& $desde=="" && $hasta=="") {
-    $where="where persona.idEmpresa = '".$idEmpresa."'";
- // echo "Busca eMPRESA"; 
-}
-
-if ($idEmpresa!="" && $genero!="" && $desde=="" && $hasta=="") {
-    $where="where persona.idEmpresa = '".$idEmpresa."' and persona.genero ='".$genero."'";
-// echo "Busca empresa y genero"; 
-}  
-
-
-      	$count_query1 = mysqli_query($con,"SELECT  
-
-        persona.idPersona,
-        persona.rutPersona,
-        persona.nombresPersona,
-        persona.apellidoPersona1,
-        persona.apellidoPersona2,
-        persona.genero,
-        persona.fechaCreado,
-        persona.horaCreado,
-        persona.fotoPersona,
-        persona.qrPersona,
-        persona.idEmpresa,
-
-        empresa.idEmpresa,
-        empresa.nombreEmpresa,
-        count(*) AS numrows1 FROM persona
-        INNER JOIN empresa ON persona.idEmpresa=empresa.idEmpresa
-         	$where");
-
-    		if ($row= mysqli_fetch_array($count_query1)){$numrows1 = $row['numrows1'];}
-    		$total_pages = ceil($numrows1/$per_page);
-    		$reload = 'index.php';
-	
-		//consulta principal para recuperar los datos
-
-$query = mysqli_query($con,"SELECT 
-
-persona.idPersona,
-persona.rutPersona,
-persona.nombresPersona,
-persona.apellidoPersona1,
-persona.apellidoPersona2,
-persona.genero,
-persona.fechaCreado,
-persona.horaCreado,
-persona.fotoPersona,
-persona.qrPersona,
-persona.idEmpresa,
-persona.idContrato,
-
-empresa.idEmpresa,
-empresa.nombreEmpresa,
-contrato.idContrato,
-contrato.nombreContrato,
-contrato.idEmpresa
-
-FROM persona 
-INNER JOIN empresa ON persona.idEmpresa=empresa.idEmpresa
-LEFT JOIN contrato ON persona.idContrato=contrato.idContrato
- $where ORDER by persona.idPersona LIMIT $offset,$per_page");
-
-	
-		
-		if (mysqli_num_rows($query) > 0){
+if (mysqli_num_rows($query) > 0){
 			?>
 		<div class="container-fluid">
             <div class="row">
@@ -179,19 +55,19 @@ LEFT JOIN contrato ON persona.idContrato=contrato.idContrato
 			<?php
     			while($row = mysqli_fetch_array($query)){    	 
                 
-                $newDate = date("d-m-Y", strtotime($row['fechaCreado']));          
-                $newhora = date("g:i a",strtotime($row['horaCreado']));
+                $newDate = !empty($row['fechaCreado']) && $row['fechaCreado'] !== '0000-00-00' ? date('d-m-Y', strtotime($row['fechaCreado'])) : '';          
+                $newhora = !empty($row['horaCreado']) ? date("g:i a",strtotime($row['horaCreado'])) : "";
 
             ?>
 				<tr>
 
      
-            <td class="contenidoTabla"><?php echo utf8_encode($row['rutPersona']);?></td>
-            <td class="contenidoTabla"><?php echo utf8_encode($row['nombresPersona']);?></td>
-			<td class="contenidoTabla"><?php echo utf8_encode($row['apellidoPersona1']);?></td>
-            <td class="contenidoTabla"><?php echo utf8_encode($row['apellidoPersona2']);?></td>
-            <td class="contenidoTabla"><?php echo utf8_encode($newDate);?></td>
-            <td class="contenidoTabla"><?php echo utf8_encode($newhora);?></td> 	                    
+            <td class="contenidoTabla"><?php echo personaEsc($row['rutPersona']);?></td>
+            <td class="contenidoTabla"><?php echo personaEsc($row['nombresPersona']);?></td>
+			<td class="contenidoTabla"><?php echo personaEsc($row['apellidoPersona1']);?></td>
+            <td class="contenidoTabla"><?php echo personaEsc($row['apellidoPersona2']);?></td>
+            <td class="contenidoTabla"><?php echo personaEsc($newDate);?></td>
+            <td class="contenidoTabla"><?php echo personaEsc($newhora);?></td> 	                    
                     <td class="contenidoTabla">
                       <?php if ($row['genero']=="M"): ?>
                       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-gender-male" viewBox="0 0 16 16">
@@ -206,13 +82,13 @@ LEFT JOIN contrato ON persona.idContrato=contrato.idContrato
                     </td>            
             
 
-              <td class="contenidoTabla"><?php echo utf8_encode($row['nombreEmpresa']);?></td>
-              <td class="contenidoTabla"><?php echo utf8_encode($row['nombreContrato']);?></td>
+              <td class="contenidoTabla"><?php echo personaEsc($row['nombreEmpresa']);?></td>
+              <td class="contenidoTabla"><?php echo personaEsc($row['nombreContrato']);?></td>
 
-              <td class="contenidoTabla"><?php echo utf8_encode($row['qrPersona']);?></td>
-              <td><a href="?c=persona&a=Crud1&idPersona=<?php echo $row['idPersona']?>" class="glyphicon glyphicon-pencil"></a> 
+              <td class="contenidoTabla"><?php echo personaEsc($row['qrPersona']);?></td>
+              <td><a href="?c=persona&a=Crud1&idPersona=<?php echo (int) $row['idPersona']?>" class="glyphicon glyphicon-pencil"></a> 
 
-                <a onclick="javascript:return confirm('¿Seguro de eliminar este registro?');" href="?c=persona&a=Eliminar&idPersona=<?php echo $row['idPersona']?>" class="glyphicon glyphicon-remove"></a></td>
+                <a onclick="javascript:return confirm('¿Seguro de eliminar este registro?');" href="?c=persona&a=Eliminar&idPersona=<?php echo (int) $row['idPersona']?>" class="glyphicon glyphicon-remove"></a></td>
      			</tr>
 			<?php
 			 }
@@ -241,8 +117,4 @@ LEFT JOIN contrato ON persona.idContrato=contrato.idContrato
 			<?php
 
 		}
-	}
-    
 ?>
-</body>
-</html>

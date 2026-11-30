@@ -1,20 +1,10 @@
-l<?php
-	error_reporting(E_ERROR | E_PARSE); // Desactiva la notificación y warnings de error en php.
-$servername = "190.101.222.6";
-$username = "hotel";
-$password = "chile2023$";
-$dbname = "hoteleria";
-
-$conn = new mysqli($servername, $username, $password, $dbname);
-
-if ($conn->connect_error) {
-    die("Conexión fallida: " . $conn->connect_error);
-}
+<?php
+require_once __DIR__ . '/../bd/hoteleria.php';
+$conn = personaConexionHoteleria();
 $sql_empresa = "SELECT * FROM empresa";
 $result_empresa = $conn->query($sql_empresa);
 
-$sql_contrato = "SELECT * FROM contrato";
-$result_contrato = $conn->query($sql_contrato);
+$result_contrato = personaConsulta($conn, "SELECT idContrato, nombreContrato FROM contrato WHERE idEmpresa = ? ORDER BY idContrato", "i", [(int) $vte->idEmpresa]);
 
 
 
@@ -122,7 +112,7 @@ function subirimagen()
                 <?php
                 while ($row_empresa = $result_empresa->fetch_assoc()) {
                     $selected = ($row_empresa['idEmpresa'] == $vte->idEmpresa) ? 'selected' : '';
-                    echo "<option value='" . $row_empresa['idEmpresa'] . "' $selected>" . $row_empresa['nombreEmpresa'] . "</option>";
+                    echo "<option value='" . (int) $row_empresa['idEmpresa'] . "' $selected>" . personaEsc($row_empresa['nombreEmpresa']) . "</option>";
                 }
                 ?>
               </select>
@@ -133,7 +123,10 @@ function subirimagen()
           <div class="col-md-12">
             <h4>Contrato</h4>
             <select name="idContrato" id="idContrato" class="form-control  input-sm">  
-            <option value="">Seleccionar</option>     
+            <option value="">Seleccionar</option>
+            <?php while ($contrato = $result_contrato->fetch_assoc()): ?>
+                <option value="<?php echo (int) $contrato['idContrato']; ?>" <?php echo (string) $contrato['idContrato'] === (string) $vte->idContrato ? 'selected' : ''; ?>><?php echo personaEsc($contrato['nombreContrato']); ?></option>
+            <?php endwhile; ?>
             </select>
           </div>
       </div>  

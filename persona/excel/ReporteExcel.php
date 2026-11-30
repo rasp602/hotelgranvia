@@ -1,65 +1,13 @@
 <?php
 	//Incluimos librería y archivo de conexión
 	require 'Classes/PHPExcel.php';
-	require '../../bd/conexionLocal.php';
+	require_once __DIR__ . '/../bd/hoteleria.php';
+$con = personaConexionHoteleria();
+$mysqli = $con;
 	
 
-	$campo = $_REQUEST['campo'];
-    $id_user = $_REQUEST['id_user'];
-    $genero = $_REQUEST["genero"];
-	$where="";
-	$desde = $_REQUEST["desde"];
-	$hasta = $_REQUEST["hasta"];
-	$idEmpresa = $_REQUEST["idEmpresa"];
-
-
-
-if ($campo!="") {
-    $where="where rutPersona LIKE'%".$campo."%'";
-
-}
-
-if ($genero!="" && $campo=="" && $idEmpresa=="" ) {
-    $where="where genero ='".$genero."'";
- 
-}
-
-
-if ($desde!="" && $hasta=="") {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$fecha1."'";
-
-}
-
-if ($desde!="" && $hasta!="" && $campo=="" && $idEmpresa=="" && $genero=="") {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$hasta."'";
-
-}
-
-if ($desde!="" && $hasta!="" && $genero!="" && $idEmpresa!="") {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$hasta."' AND genero ='".$genero."' AND empresa.idEmpresa LIKE'%".$idEmpresa."%'";
-
-}
-
-if ($desde!="" && $hasta!="" && $genero!="" && $idEmpresa=="") {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$hasta."' AND genero ='".$genero."'";
-
-}
-
-if ($desde!="" && $hasta!="" && $idEmpresa!="" ) {
-    $where="where fechaCreado BETWEEN '".$desde."' AND '".$hasta."' AND empresa.idEmpresa LIKE'%".$idEmpresa."%'";
-
-}
-
-if ($idEmpresa!=""  && $genero==""&& $desde=="" && $hasta=="") {
-    $where="where empresa.idEmpresa LIKE'%".$idEmpresa."%'";
-
-}
-
-if ($idEmpresa!="" && $genero!="" && $desde=="" && $hasta=="") {
-    $where="where persona.idEmpresa LIKE'%".$idEmpresa."%' and persona.genero ='".$genero."'";
-
-}  
-
+	[$where, $types, $params] = personaFiltros($_REQUEST);
+$id_user = (string) ($_REQUEST['id_user'] ?? '');
 
 date_default_timezone_set("America/Santiago");
 $hora=date('H:i:s');
@@ -81,13 +29,13 @@ $sql ="SELECT  persona.idPersona,
         empresa.nombreEmpresa
 
         FROM persona
-		INNER JOIN empresa ON persona.idEmpresa=empresa.idEmpresa
+		LEFT JOIN empresa ON persona.idEmpresa=empresa.idEmpresa
 
         $where ORDER by persona.idPersona ASC";
 
 	//Consulta
 
-	$resultado = $mysqli->query($sql);
+	$resultado = personaConsulta($con, $sql, $types, $params);
 	$fila = 7; //Establecemos en que fila inciara a imprimir los datos
 	
 	$gdImage = imagecreatefrompng('../../img/granvia.png');//Logotipo
