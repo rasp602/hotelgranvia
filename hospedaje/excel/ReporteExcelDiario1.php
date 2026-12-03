@@ -1,7 +1,8 @@
 <?php
 	//Incluimos librería y archivo de conexión
 	require 'Classes/PHPExcel.php';
-	require '../../bd/conexionLocal.php';
+	require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria();
 	
 $idHotel = $_REQUEST["idHotel"];
 $idEmpresa = $_REQUEST["idEmpresa"];

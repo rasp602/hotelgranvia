@@ -8,7 +8,7 @@ function reportePDF1()
     var desde = $('#desde').val();
     var hasta = $('#hasta').val();
     var idEmpresa = $('#idEmpresa').val();
-window.open('https://hotelgranvia.net/hospedaje/reportes_pdf/HistorialHospedaje.php?idEmpresa='
+window.open('hospedaje/reportes_pdf/HistorialHospedaje.php?idEmpresa='
     + idEmpresa + '&idHotel=' + idHotel + '&descripcion=' + descripcion 
     + '&estado=' + estado + '&desde=' + desde + '&hasta=' + hasta 
     + '&idHabitacion=' + idHabitacion + '&idCama=' + idCama);

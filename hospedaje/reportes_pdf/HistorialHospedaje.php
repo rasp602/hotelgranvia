@@ -12,21 +12,8 @@ if (!$idHotel || !in_array($idHotel, ['1','2','3','4','25'])) {
 }
 
 // Selección de conexión según hotel
-switch ($idHotel) {
-    case '1':
-    case '25':
-        include '../../bd/conexionLocal.php';
-        break;
-    case '2':
-        include '../../bd/conexionLocalh2.php';
-        break;
-    case '3':
-        include '../../bd/conexionLocalh3.php';
-        break;
-    case '4':
-        include '../../bd/conexionLocalh4.php';
-        break;
-}
+require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria();
 $where = " WHERE 1=1 ";
 
 class PDF extends FPDF
@@ -194,82 +181,8 @@ function Footer()
 $fechaInicio=Date('2000-01-01');
 $fechaFin=Date('3000-01-01');
 
-$descripcion   = $_REQUEST["descripcion"];
-$idHabitacion  = $_REQUEST["idHabitacion"];
-$idCama        = $_REQUEST["idCama"];
-$idEmpresa     = $_REQUEST["idEmpresa"];
-$estado        = $_REQUEST["estado"];
-$desde         = $_REQUEST["desde"];
-$hasta         = $_REQUEST["hasta"];
-
-
-$where .= " AND hotel.idHotel = '$idHotel' ";
-
-
-
-
-if ($descripcion!="") {/*
-    $where="where persona.rutPersona LIKE'%".$descripcion."%' OR persona.nombresPersona  LIKE'%".$descripcion."%' OR apellidoPersona1 LIKE'%".$descripcion."%' OR persona.nombresPersona  LIKE'%".$descripcion."%' and apellidoPersona1 LIKE'%".$descripcion."%' ";
- //echo "Busca descripcion";*/
-}
-
-list($nombre, $apellido) = explode(" ", $descripcion);
-if ($descripcion!="") {
-
-     $where="where persona.nombresPersona LIKE'%".$nombre."%' and apellidoPersona1 LIKE'%".$apellido."%' OR persona.rutPersona LIKE'%".$descripcion."%' OR apellidoPersona1 LIKE'%".$descripcion."%'";
-
-}
-
-if ($idHotel!="" && $idHabitacion=="" && $idCama=="" && $idEmpresa=="" && $estado=="" && $desde=="" && $hasta=="") {
-    $where="where hotel.idHotel ='".$idHotel."' ";
-
-
-   }
-
-
-if ($idHotel!="" && $idHabitacion!=""&& $idCama=="" && $idEmpresa=="" && $estado=="" && $desde=="" && $hasta=="") {
-    $where="where hotel.idHotel ='".$idHotel."' and habitacion.idHabitacion ='".$idHabitacion."' ";
-
-
-  }
-
-  if ($idHotel!="" && $idHabitacion!="" && $idCama!="" && $idEmpresa=="" && $estado=="" && $desde=="" && $hasta=="") {
-    $where="where hotel.idHotel ='".$idHotel."' and habitacion.idHabitacion ='".$idHabitacion."' AND cama.idCama ='".$idCama."' ";
-
-}
-
-   if ($idEmpresa!="" && $idHotel!="" && $idHabitacion=="" && $idCama=="" && $estado=="" && $desde=="" && $hasta=="" ) {
-    $where="where hotel.idHotel ='".$idHotel."' and persona.idEmpresa ='".$idEmpresa."' ";
-
-
-   }
-   if ($estado!="" && $idHotel!="" && $idHabitacion=="" && $idCama=="" && $idEmpresa==""  && $desde=="" && $hasta=="") {
-    $where="where hotel.idHotel ='".$idHotel."' and hospedaje.estado ='$estado'";
- 
-}
-
-  if ($idHotel!="" && $idHabitacion!="" && $idCama!="" && $idEmpresa!="" && $estado=="" && $desde=="" && $hasta=="") {
-    $where="where hotel.idHotel ='".$idHotel."' and habitacion.idHabitacion ='".$idHabitacion."' AND cama.idCama ='".$idCama."' and persona.idEmpresa ='".$idEmpresa."' ";
-
-}
-
-  if ($idHotel!="" && $idHabitacion!="" && $idCama!="" && $idEmpresa!="" && $estado!="" && $desde=="" && $hasta=="") {
-    $where="where hotel.idHotel ='".$idHotel."' and habitacion.idHabitacion ='".$idHabitacion."' AND cama.idCama ='".$idCama."' and persona.idEmpresa ='".$idEmpresa."' and hospedaje.estado ='$estado'";
-
-}
-
-   if ($idHotel!="" && $idEmpresa!=""  && $estado!="" && $idHabitacion=="" && $idCama==""  && $desde=="" && $hasta=="" ) {
-    $where="where hotel.idHotel ='".$idHotel."' and hospedaje.estado ='$estado' and persona.idEmpresa ='".$idEmpresa."'";
-   
-}
-
-
-
-
-
- 
-
-$query3 = mysqli_query($con,"
+[$where, $types, $params] = hospedajeFiltros($_REQUEST);
+$query3 = hospedajeConsulta($con, "
 SELECT 
     hospedaje.idHospedaje,
     hospedaje.idPersona,
@@ -306,7 +219,7 @@ INNER JOIN persona ON hospedaje.idPersona = persona.idPersona
 INNER JOIN empresa ON persona.idEmpresa = empresa.idEmpresa       
 $where
 ORDER BY hospedaje.idHabitacion
-");
+", $types, $params);
 
 $numfilas = mysqli_num_rows($query3);
 

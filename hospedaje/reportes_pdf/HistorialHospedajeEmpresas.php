@@ -11,21 +11,8 @@ if (!$idHotel || !in_array($idHotel, ['1','2','3','4','25'])) {
 }
 
 // Selección de conexión según hotel
-switch ($idHotel) {
-    case '1':
-    case '25':
-        include '../../bd/conexionLocal.php';
-        break;
-    case '2':
-        include '../../bd/conexionLocalh2.php';
-        break;
-    case '3':
-        include '../../bd/conexionLocalh3.php';
-        break;
-    case '4':
-        include '../../bd/conexionLocalh4.php';
-        break;
-}
+require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria();
 $where = " WHERE 1=1 ";
 
 class PDF extends FPDF
@@ -193,61 +180,8 @@ function Footer()
 $fechaInicio=Date('2000-01-01');
 $fechaFin=Date('3000-01-01');
 
-$descripcion   = $_REQUEST["descripcion"];
-$idHabitacion  = $_REQUEST["idHabitacion"];
-$idCama        = $_REQUEST["idCama"];
-$idEmpresa     = $_REQUEST["idEmpresa"];
-$estado        = $_REQUEST["estado"];
-$desde         = $_REQUEST["desde"];
-$hasta         = $_REQUEST["hasta"];
-
-
-$where .= " AND hotel.idHotel = '$idHotel' ";
-
-
-
-
-
-if ($descripcion!="") {
-
-     $where="where persona.nombresPersona LIKE'%".$nombre."%' and apellidoPersona1 LIKE'%".$apellido."%' OR persona.rutPersona LIKE'%".$descripcion."%' OR apellidoPersona1 LIKE'%".$descripcion."%'";
-   // echo "1.-Busca  por descripcion"; 
-}
-
-if ($idHotel!=""  && $idEmpresa!="" && $idHabitacion==""&& $idCama=="") {
-    $where="where hotel.idHotel ='".$idHotel."'";
-    // echo "2.-Busca Hotel,empresa "; 
-
-  }
-
-if ($idHotel!="" && $idHabitacion!=""&& $idCama=="" && $idEmpresa!="") {
-    $where="where hotel.idHotel ='".$idHotel."' and habitacion.idHabitacion ='".$idHabitacion."' ";
-    // echo "3.-Busca Hotel,Habitacion y empresa "; 
-
-  }
-
- 
-  if ($idHotel!="" && $idHabitacion!="" && $idCama!="" && $idEmpresa!="" && $estado=="") {
-    $where="where hotel.idHotel ='".$idHotel."' and habitacion.idHabitacion ='".$idHabitacion."' AND cama.idCama ='".$idCama."' and persona.idEmpresa ='".$idEmpresa."' ";
-//echo "7.-Busca hotel, habitacion,Cama y empresa"; 
-}
-
-  if ($idHotel!="" && $idHabitacion!="" && $idCama!="" && $idEmpresa!="" && $estado!="") {
-    $where="where hotel.idHotel ='".$idHotel."' and habitacion.idHabitacion ='".$idHabitacion."' AND cama.idCama ='".$idCama."' and persona.idEmpresa ='".$idEmpresa."' and hospedaje.estado ='$estado'";
-  //echo "8.-.-Busca hotel, habitacion,Cama,empresa y estado"; 
-}
-
-   if ($idHotel!="" && $idEmpresa!=""  && $estado!="") {
-    $where="where hotel.idHotel ='".$idHotel."' and hospedaje.estado ='$estado' and persona.idEmpresa ='".$idEmpresa."'";
-  //echo "9.-Busca hotel ,empresa y  Estado"; 
-}
-
-
-
-
- 
-
-$query3 = mysqli_query($con,"
+[$where, $types, $params] = hospedajeFiltros($_REQUEST);
+$query3 = hospedajeConsulta($con, "
 SELECT 
     hospedaje.idHospedaje,
     hospedaje.idPersona,
@@ -284,7 +218,7 @@ INNER JOIN persona ON hospedaje.idPersona = persona.idPersona
 INNER JOIN empresa ON persona.idEmpresa = empresa.idEmpresa       
 $where AND persona.idEmpresa= 26
 ORDER BY hospedaje.idHabitacion
-");
+", $types, $params);
 
 $numfilas = mysqli_num_rows($query3);
 

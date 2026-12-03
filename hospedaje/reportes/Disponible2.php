@@ -12,14 +12,15 @@
 <body>
   
 <?php
-include '../../bd/conexionLocal.php'; //incluir el archivo de conexion
+require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria(); //incluir el archivo de conexion
 
 	$action = (isset($_REQUEST['action'])&& $_REQUEST['action'] !=NULL)?$_REQUEST['action']:'';
 	if($action == 'ajax'){
 		include 'pagination_Disponible2.php'; //incluir el archivo de paginación
 
 		//las variables de paginación
-		$page = (isset($_REQUEST['page']) && !empty($_REQUEST['page']))?$_REQUEST['page']:1;
+		$page = max(1, (int)($_REQUEST['page'] ?? 1));
 		$per_page = 300; //la cantidad de registros que desea mostrar
 		$adjacents  = 4; //brecha entre páginas después de varios adyacentes
 		$offset = ($page - 1) * $per_page;
@@ -27,10 +28,10 @@ include '../../bd/conexionLocal.php'; //incluir el archivo de conexion
 $idUsuario = $_REQUEST['idUsuario'];
 
 
-$idHotel = $_REQUEST["idHotel"];
+$idHotel = $con->real_escape_string((string)($_REQUEST["idHotel"] ?? ""));
 
 
-$estadoHabitacion = $_REQUEST['estadoHabitacion'];
+$estadoHabitacion = $con->real_escape_string((string)($_REQUEST['estadoHabitacion'] ?? ""));
 
 
 $fecha1= Date('3000-01-01');
@@ -43,30 +44,13 @@ $where="";
 
 }
 
-      	$count_query1 = mysqli_query($con,"SELECT   
-        hotel.idHotel,
-        hotel.nombreHotel,
-        hotel.capacidadHotel,
-        hotel.direccion,
-
-        habitacion.idHabitacion,
-        habitacion.idHotel,
-        habitacion.nHabitacion,
-        habitacion.capacidadHabitacion,
-        habitacion.estado,
-        
-        cama.idCama,
-        cama.idHabitacion,
-        cama.nCama,
-        cama.estadoCama,
-        
-        count(*) AS numrows1  FROM hotel  
+      	$count_query1 = mysqli_query($con,"SELECT COUNT(DISTINCT habitacion.idHabitacion) AS numrows1  FROM hotel  
 
         INNER JOIN habitacion ON hotel.idHotel=habitacion.idHotel
         INNER JOIN cama ON habitacion.idHabitacion=cama.idHabitacion 
 
 
-         $where order by habitacion.nHabitacion");
+         $where");
 
     		if ($row= mysqli_fetch_array($count_query1)){$numrows1 = $row['numrows1'];}
     		$total_pages = ceil($numrows1/$per_page);
@@ -74,35 +58,10 @@ $where="";
 	
 		//consulta principal para recuperar los datos
 
-$query = mysqli_query($con,"SELECT 
-        
-        habitacion.idHabitacion,
-        habitacion.idHotel,
-        habitacion.nHabitacion,
-        habitacion.capacidadHabitacion,
-        habitacion.capacidadReal,
-        habitacion.estado,
-        hotel.idHotel,
-        hotel.nombreHotel,
-        hotel.capacidadHotel,
-        hotel.direccion,
-        hospedaje.idHospedaje,
-        hospedaje.idPersona,
-        hospedaje.idHotel,
-        hospedaje.idHabitacion,
-        hospedaje.idCama,
-        hospedaje.estado,
-        persona.idPersona,
-        persona.nombresPersona,
-        persona.apellidoPersona1,
-        persona.rutPersona,
-        empresa.idEmpresa,
-        empresa.nombreEmpresa,
-        cama.idCama,
-        cama.idHabitacion,
-        cama.nCama,
-        cama.estadoCama,
-        COUNT(cama.idCama)AS Cuenta
+$query = mysqli_query($con,"SELECT habitacion.idHabitacion, habitacion.nHabitacion, habitacion.capacidadHabitacion,
+        habitacion.capacidadReal, hotel.nombreHotel,
+        GROUP_CONCAT(DISTINCT CASE WHEN hospedaje.estado = 'A' THEN empresa.nombreEmpresa END ORDER BY empresa.nombreEmpresa SEPARATOR ', ') AS nombreEmpresa,
+        COUNT(DISTINCT cama.idCama) AS Cuenta
 
         FROM habitacion 
         LEFT JOIN hotel ON habitacion.idHotel=hotel.idHotel
@@ -110,7 +69,7 @@ $query = mysqli_query($con,"SELECT
         LEFT JOIN hospedaje ON habitacion.idHabitacion=hospedaje.idHabitacion
         left JOIN persona ON hospedaje.idPersona=persona.idPersona
         left JOIN empresa ON empresa.idEmpresa=persona.idEmpresa
-        $where group by hotel.idHotel,habitacion.idHabitacion order by habitacion.nHabitacion LIMIT $offset,$per_page");
+        $where GROUP BY habitacion.idHabitacion, habitacion.nHabitacion, habitacion.capacidadHabitacion, habitacion.capacidadReal, hotel.idHotel, hotel.nombreHotel order by habitacion.nHabitacion LIMIT $offset,$per_page");
 
 
 	
@@ -144,13 +103,13 @@ $query = mysqli_query($con,"SELECT
             ?>
 				<tr>
         
-            <td class="contenidoTabla" align="center"><?php echo utf8_encode($row['nombreHotel']);?></td>
-            <td class="contenidoTabla" align="center"><?php echo utf8_encode($row['nHabitacion']);?></td>
-            <td class="contenidoTabla" align="center"><?php echo utf8_encode($row['capacidadReal']);?></td>
+            <td class="contenidoTabla" align="center"><?php echo hospedajeEsc($row['nombreHotel']);?></td>
+            <td class="contenidoTabla" align="center"><?php echo hospedajeEsc($row['nHabitacion']);?></td>
+            <td class="contenidoTabla" align="center"><?php echo hospedajeEsc($row['capacidadReal']);?></td>
             
             <td class="contenidoTabla" align="center">
                 <?php  
-                $ocup = mysqli_query($con,"SELECT hospedaje.idHospedaje,hospedaje.estado,
+                $ocup = mysqli_query($con,"SELECT 
                 COUNT(hospedaje.idHospedaje)AS Cuenta  FROM `hospedaje` WHERE hospedaje.estado = 'A' and hospedaje.idHabitacion = $habitacion");
 
                 while($rowOcup = mysqli_fetch_array($ocup))
@@ -158,7 +117,7 @@ $query = mysqli_query($con,"SELECT
                   
                    $ocupado=$rowOcup['Cuenta'];
                   
-                   echo utf8_encode($ocupado);
+                   echo hospedajeEsc($ocupado);
                 }
 
                 ?>               
@@ -166,34 +125,7 @@ $query = mysqli_query($con,"SELECT
 
             <td class="contenidoTabla" align="center">
                 <?php 
-                $empresa = mysqli_query($con,"SELECT 
-        
-                habitacion.idHabitacion,
-                habitacion.idHotel,
-                habitacion.nHabitacion,
-                habitacion.capacidadHabitacion,
-                habitacion.capacidadReal,
-                habitacion.estado,
-                hotel.idHotel,
-                hotel.nombreHotel,
-                hotel.capacidadHotel,
-                hotel.direccion,
-                hospedaje.idHospedaje,
-                hospedaje.idPersona,
-                hospedaje.idHotel,
-                hospedaje.idHabitacion,
-                hospedaje.idCama,
-                hospedaje.estado,
-                persona.idPersona,
-                persona.nombresPersona,
-                persona.apellidoPersona1,
-                persona.rutPersona,
-                empresa.idEmpresa,
-                empresa.nombreEmpresa,
-                cama.idCama,
-                cama.idHabitacion,
-                cama.nCama,
-                cama.estadoCama
+                $empresa = mysqli_query($con,"SELECT DISTINCT empresa.nombreEmpresa
 
                 FROM habitacion 
                 LEFT JOIN hotel ON habitacion.idHotel=hotel.idHotel
@@ -201,7 +133,7 @@ $query = mysqli_query($con,"SELECT
                 LEFT JOIN hospedaje ON habitacion.idHabitacion=hospedaje.idHabitacion
                 left JOIN persona ON hospedaje.idPersona=persona.idPersona
                 left JOIN empresa ON empresa.idEmpresa=persona.idEmpresa
-                WHERE habitacion.idHabitacion=$habitacion AND hospedaje.estado='A' AND cama.nCama=1 group by empresa.nombreEmpresa");
+                WHERE habitacion.idHabitacion=$habitacion AND hospedaje.estado='A' AND cama.nCama=1");
 
 
                 while($rowEmpresa = mysqli_fetch_array($empresa))
@@ -212,7 +144,7 @@ $query = mysqli_query($con,"SELECT
                         } 
                     else
                         {
-                            echo utf8_encode($rowEmpresa['nombreEmpresa']." ");
+                            echo hospedajeEsc($rowEmpresa['nombreEmpresa']." ");
                         }
                 }
                 ?>   
@@ -221,7 +153,7 @@ $query = mysqli_query($con,"SELECT
              <td class="contenidoTabla" align="center">
 
                 <?php  
-                $disponible = mysqli_query($con,"SELECT hospedaje.idHospedaje,hospedaje.estado,
+                $disponible = mysqli_query($con,"SELECT 
                 COUNT(hospedaje.idHospedaje)AS Cuenta  FROM `hospedaje` WHERE hospedaje.estado = 'A' and hospedaje.idHabitacion = $habitacion");
 
                 while($rowDisponible = mysqli_fetch_array($disponible))
@@ -229,7 +161,7 @@ $query = mysqli_query($con,"SELECT
                   
                    $ocupado=$rowDisponible['Cuenta'];
                    $totalDisponible=$capacidad-$ocupado;
-                   echo utf8_encode($totalDisponible);
+                   echo hospedajeEsc($totalDisponible);
                 }
 
                 ?>

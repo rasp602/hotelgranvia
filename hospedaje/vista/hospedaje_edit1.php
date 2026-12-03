@@ -40,8 +40,9 @@
       <select  name="idPersona" id="idPersona" class="form-control  input-sm selectpicker" data-show-subtext="true" data-live-search="true">
 
 <?php
-include "../../bd/db.php";
-$con = connect();
+require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria();
+
 if (!$con->set_charset("utf8")) {//asignamos la codificación comprobando que no falle
        die("Error cargando el conjunto de caracteres utf8");
 }

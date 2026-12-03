@@ -1,4 +1,7 @@
 <?php
+if (!class_exists('Database', false)) {
+    require_once __DIR__ . '/../../bd/database.php';
+}
 class Hospedaje
 {
 	private $pdo;
@@ -23,7 +26,12 @@ class Hospedaje
 	{
 		try
 		{
-			$this->pdo = DatabaseLocal::ConectarLocal();     
+			$this->pdo = Database::Conectar();
+            $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            $this->pdo->exec('SET NAMES utf8mb4');
+            if ($this->pdo->query('SELECT DATABASE()')->fetchColumn() !== 'hoteleria') {
+                throw new RuntimeException('La conexión de hospedaje no apunta a hoteleria.');
+            }     
 		}
 		catch(Exception $e)
 		{
@@ -514,7 +522,7 @@ public function ListarEmpresas()
 		{
 			$stm = $this->pdo->prepare("SELECT MAX(idHospedaje)  as 'valor' FROM hospedaje");
 
-			     	$stm->execute(array($idHospedaje));
+			     	$stm->execute();
 			 return $stm->fetch(PDO::FETCH_BOTH);
 		} catch (Exception $e) 
 		{

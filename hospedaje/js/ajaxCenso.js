@@ -9,7 +9,7 @@ function censoGeneralPDF()
     var hasta = $('#hasta').val();
     var idEmpresa = $('#idEmpresa').val();
 
-window.open('hospedaje/reportes_pdf/censoGeneralPDF.php?idEmpresa='+idEmpresa+'&idHotel='+idHotel+'&descripcion='+descripcion+'&estado='+estado+'&desde='+desde+'&hasta='+hasta+'&idHabitacion='+idHabitacion+'&idCama='+idCama);
+window.open('hospedaje/reportes_pdf/censoGeneralPdf.php?idEmpresa='+idEmpresa+'&idHotel='+idHotel+'&descripcion='+descripcion+'&estado='+estado+'&desde='+desde+'&hasta='+hasta+'&idHabitacion='+idHabitacion+'&idCama='+idCama);
 }
 
    $(document).ready(function(){

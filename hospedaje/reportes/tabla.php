@@ -1,11 +1,12 @@
 <?php
-include('../../bd/mysql.php');
+require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria();
 $sql = "SELECT h.nombreHotel, COUNT(e.nombreEmpresa) AS total, e.nombreEmpresa
 FROM hospedaje ho INNER JOIN persona p ON ho.idPersona = p.idPersona
 INNER JOIN empresa e ON p.idEmpresa = e.idEmpresa
 INNER JOIN hotel h ON ho.idHotel = h.idHotel
 WHERE ho.estado = 'A'
-GROUP BY ho.idHotel, e.nombreEmpresa
+GROUP BY ho.idHotel, h.idHotel, h.nombreHotel, e.idEmpresa, e.nombreEmpresa
 ORDER BY e.idEmpresa, h.nombreHotel  ASC";
 
 $header = '';
@@ -45,7 +46,7 @@ if($result2 = mysqli_query($conn, $sql2))
             INNER JOIN empresa e ON p.idEmpresa = e.idEmpresa
             INNER JOIN hotel h ON ho.idHotel = h.idHotel
             WHERE ho.estado = "A" AND e.idEmpresa = '. $row2['idEmpresa'] .'
-            GROUP BY ho.idHotel, e.nombreEmpresa
+            GROUP BY ho.idHotel, h.idHotel, h.nombreHotel, e.idEmpresa, e.nombreEmpresa
             ORDER BY e.idEmpresa, h.idHotel  ASC';
             $tds = '';
             $num_h = count($hoteles);
@@ -150,10 +151,10 @@ if($result2 = mysqli_query($conn, $sql2))
         ';        
 
         $sql3 = "SELECT hotel.idHotel, hotel.nombreHotel,hotel.capacidadHotel,
-                count(*) AS numrows1 FROM hotel
-                INNER JOIN habitacion ON hotel.idHotel = habitacion.idHotel
-                INNER JOIN cama ON habitacion.idHabitacion = cama.idHabitacion
-                WHERE cama.estadoCama = 'I' AND hotel.idHotel = ". $row2['idHotel'] ." GROUP BY hotel.idHotel";
+                COUNT(cama.idCama) AS numrows1 FROM hotel
+                LEFT JOIN habitacion ON hotel.idHotel = habitacion.idHotel
+                LEFT JOIN cama ON habitacion.idHabitacion = cama.idHabitacion AND cama.estadoCama = 'I'
+                WHERE hotel.idHotel = ". $row2['idHotel'] ." GROUP BY hotel.idHotel, hotel.nombreHotel, hotel.capacidadHotel";
 
         $tds = '';
         

@@ -12,14 +12,15 @@
 <body>
   
 <?php
-include '../../bd/conexionLocal.php'; //incluir el archivo de conexion
+require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria(); //incluir el archivo de conexion
 
 	$action = (isset($_REQUEST['action'])&& $_REQUEST['action'] !=NULL)?$_REQUEST['action']:'';
 	if($action == 'ajax'){
-		include 'pagination_tipoA.php'; //incluir el archivo de paginación
+		include __DIR__ . '/pagination_hospedaje.php'; //incluir el archivo de paginación
 
 		//las variables de paginación
-		$page = (isset($_REQUEST['page']) && !empty($_REQUEST['page']))?$_REQUEST['page']:1;
+		$page = max(1, (int)($_REQUEST['page'] ?? 1));
 		$per_page = 50; //la cantidad de registros que desea mostrar
 		$adjacents  = 4; //brecha entre páginas después de varios adyacentes
 		$offset = ($page - 1) * $per_page;
@@ -27,10 +28,10 @@ include '../../bd/conexionLocal.php'; //incluir el archivo de conexion
 $usuario = $_REQUEST['id_user'];
 $where="";
 
-$idHotel = $_REQUEST["idHotel"];
+$idHotel = $con->real_escape_string((string)($_REQUEST["idHotel"] ?? ""));
 
 
-$estado = $_REQUEST['estado'];
+$estado = $con->real_escape_string((string)($_REQUEST['estado'] ?? ""));
 
 
 $fecha1= Date('3000-01-01');
@@ -60,27 +61,7 @@ if ($estado!="") {
 }
 echo $estado;
 
-      	$count_query1 = mysqli_query($con,"SELECT 
-        
-
-
-        hotel.idHotel,
-        hotel.nombreHotel,
-        hotel.capacidadHotel,
-        hotel.direccion,
-
-        habitacion.idHabitacion,
-        habitacion.idHotel,
-        habitacion.nHabitacion,
-        habitacion.capacidadHabitacion,
-        habitacion.estado,
-        
-        cama.idCama,
-        cama.idHabitacion,
-        cama.nCama,
-        cama.estadoCama,
-        
-        count(*) AS numrows1  FROM hotel  
+      	$count_query1 = mysqli_query($con,"SELECT COUNT(*) AS numrows1  FROM hotel  
 
         INNER JOIN habitacion ON hotel.idHotel=habitacion.idHotel
         INNER JOIN cama ON habitacion.idHabitacion=cama.idHabitacion 
@@ -150,9 +131,9 @@ $query = mysqli_query($con,"SELECT
             ?>
 				<tr>
         
-            <td class="contenidoTabla"><?php echo utf8_encode($row['nombreHotel']);?></td>
-            <td class="contenidoTabla"><?php echo utf8_encode($row['nHabitacion']);?></td>
-			<td class="contenidoTabla"><?php echo utf8_encode($row['nCama']);?></td>
+            <td class="contenidoTabla"><?php echo hospedajeEsc($row['nombreHotel']);?></td>
+            <td class="contenidoTabla"><?php echo hospedajeEsc($row['nHabitacion']);?></td>
+			<td class="contenidoTabla"><?php echo hospedajeEsc($row['nCama']);?></td>
 
                             
                     <td class="contenidoTabla">

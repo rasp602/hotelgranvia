@@ -1,7 +1,8 @@
 <?php
 require('../../fpdf/fpdf.php');
 require('../../bd/database.php');
-require('../../bd/conexionLocal.php');
+require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria();
 
 class PDF extends FPDF
 {
@@ -263,31 +264,10 @@ if ($idHotel!="" && $desde!="" && $hasta!="" && $idEmpresa=="" && $estado=="" ) 
 
  
 
-$query3 = mysqli_query($con,"  SELECT 
-        hotel.idHotel,
-        hotel.nombreHotel,
-        hotel.capacidadHotel,
-        hotel.direccion,
-
-        habitacion.idHabitacion,
-        habitacion.idHotel,
-        habitacion.nHabitacion,
-        habitacion.capacidadHabitacion,
-        habitacion.estado,
-        
-        cama.idCama,
-        cama.idHabitacion,
-        cama.nCama,
-        cama.estadoCama,
-        
-        count(*) AS numrows1
-
-         FROM hotel  
-
-        INNER JOIN habitacion ON hotel.idHotel=habitacion.idHotel
-        INNER JOIN cama ON habitacion.idHabitacion=cama.idHabitacion  
-        
-        WHERE cama.estadoCama = 'I' GROUP BY hotel.idHotel" );
+$query3 = mysqli_query($con,"  SELECT hotel.idHotel, hotel.nombreHotel, hotel.capacidadHotel, COUNT(cama.idCama) AS numrows1
+        FROM hotel LEFT JOIN habitacion ON hotel.idHotel=habitacion.idHotel
+        LEFT JOIN cama ON habitacion.idHabitacion=cama.idHabitacion AND cama.estadoCama = 'I'
+        GROUP BY hotel.idHotel, hotel.nombreHotel, hotel.capacidadHotel" );
 
 $numfilas = mysqli_num_rows($query3);
 
@@ -308,30 +288,8 @@ for ($i=1; $i<=$numfilas; $i++)
  
          }
 
- $queryCapacidad = mysqli_query($con,"
-        SELECT 
-        hotel.idHotel,
-        hotel.nombreHotel,
-        hotel.capacidadHotel,
-        hotel.direccion,
-        habitacion.idHabitacion,
-        habitacion.idHotel,
-        habitacion.nHabitacion,
-        habitacion.capacidadHabitacion,
-        habitacion.estado,
-        
-        cama.idCama,
-        cama.idHabitacion,
-        cama.nCama,
-        cama.estadoCama,
-        
-        count(*) AS ocupados,
-        sum(hotel.capacidadHotel) as capacidad
-        from hotel 
-        INNER JOIN habitacion ON hotel.idHotel=habitacion.idHotel
-        INNER JOIN cama ON habitacion.idHabitacion=cama.idHabitacion  
-        
-        WHERE cama.estadoCama = 'I'" );
+ $queryCapacidad = mysqli_query($con,"SELECT COALESCE((SELECT SUM(capacidadHotel) FROM hotel),0) AS capacidad,
+        (SELECT COUNT(*) FROM cama INNER JOIN habitacion ON cama.idHabitacion=habitacion.idHabitacion INNER JOIN hotel ON habitacion.idHotel=hotel.idHotel WHERE cama.estadoCama='I') AS ocupados" );
 
   $numfilas1 = mysqli_num_rows($queryCapacidad);
 

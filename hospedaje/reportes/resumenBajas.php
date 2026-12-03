@@ -12,28 +12,29 @@
 <body>
   
 <?php
-include '../../bd/conexionLocal.php'; //incluir el archivo de conexion
+require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria(); //incluir el archivo de conexion
 
 	$action = (isset($_REQUEST['action'])&& $_REQUEST['action'] !=NULL)?$_REQUEST['action']:'';
 	if($action == 'ajax'){
 		include 'pagination_bajas.php'; //incluir el archivo de paginación
 
 		//las variables de paginación
-		$page = (isset($_REQUEST['page']) && !empty($_REQUEST['page']))?$_REQUEST['page']:1;
+		$page = max(1, (int)($_REQUEST['page'] ?? 1));
 		$per_page = 100; //la cantidad de registros que desea mostrar
 		$adjacents  = 4; //brecha entre páginas después de varios adyacentes
 		$offset = ($page - 1) * $per_page;
 		
 $usuario = $_REQUEST['id_user'];
 
-$descripcion = $_REQUEST["descripcion"];
-$idHotel = $_REQUEST["idHotel"];
-$idHabitacion = $_REQUEST["idHabitacion"];
-$idCama = $_REQUEST["idCama"];
-$estado = $_REQUEST["estado"];
-$desde = $_REQUEST["desde"];
-$hasta = $_REQUEST["hasta"];
-$idEmpresa = $_REQUEST["idEmpresa"];
+$descripcion = $con->real_escape_string((string)($_REQUEST["descripcion"] ?? ""));
+$idHotel = $con->real_escape_string((string)($_REQUEST["idHotel"] ?? ""));
+$idHabitacion = $con->real_escape_string((string)($_REQUEST["idHabitacion"] ?? ""));
+$idCama = $con->real_escape_string((string)($_REQUEST["idCama"] ?? ""));
+$estado = $con->real_escape_string((string)($_REQUEST["estado"] ?? ""));
+$desde = $con->real_escape_string((string)($_REQUEST["desde"] ?? ""));
+$hasta = $con->real_escape_string((string)($_REQUEST["hasta"] ?? ""));
+$idEmpresa = $con->real_escape_string((string)($_REQUEST["idEmpresa"] ?? ""));
 $fecha1= Date('3000-01-01');
  date_default_timezone_set("America/Santiago");
 
@@ -79,42 +80,7 @@ echo "fecha 2:".$fecha2;
 
 
 
-      	$count_query1 = mysqli_query($con,"SELECT 
-        
-        hospedaje.idHospedaje,
-        hospedaje.idPersona,
-        hospedaje.idHotel,
-        hospedaje.idHabitacion,
-        hospedaje.idCama,
-        hospedaje.desde,
-        hospedaje.hasta,
-        hospedaje.estado,
-
-        hotel.idHotel,
-        hotel.nombreHotel,
-        hotel.capacidadHotel,
-        hotel.direccion,
-
-        habitacion.idHabitacion,
-        habitacion.idHotel,
-        habitacion.nHabitacion,
-        habitacion.capacidadHabitacion,
-        habitacion.estado,
-        
-        cama.idCama,
-        cama.idHabitacion,
-        cama.nCama,
-        cama.estadoCama,
-
-        persona.idPersona,
-        persona.nombresPersona,
-        persona.apellidoPersona1,
-        persona.rutPersona, 
-
-        empresa.idEmpresa,
-        empresa.nombreEmpresa,
-        
-        count(*) AS numrows1 FROM hospedaje 
+      	$count_query1 = mysqli_query($con,"SELECT COUNT(*) AS numrows1 FROM hospedaje 
         INNER JOIN hotel ON hospedaje.idHotel=hotel.idHotel
         INNER JOIN habitacion ON hospedaje.idHabitacion=habitacion.idHabitacion
         INNER JOIN cama ON hospedaje.idCama=cama.idCama 
@@ -211,14 +177,14 @@ $query = mysqli_query($con,"SELECT
             ?>
 				<tr>
          
-            <td class="contenidoTabla"><?php echo utf8_encode($row['nombreHotel']);?></td>
-            <td class="contenidoTabla"><?php echo utf8_encode($row['nHabitacion']);?></td>
-             <td class="contenidoTabla"><?php echo utf8_encode($row['nCama']);?></td>
-            <td class="contenidoTabla"><?php echo utf8_encode($row['nombresPersona']);?></td>
-            <td class="contenidoTabla"><?php echo utf8_encode($row['apellidoPersona1']);?></td>            
-            <td class="contenidoTabla"><?php echo utf8_encode($row['rutPersona']);?></td>			
-            <td class="contenidoTabla"><?php echo utf8_encode($row['nombreEmpresa']);?></td>
-            <td class="contenidoTabla"><?php echo utf8_encode($row['horaDespedida']);?></td>
+            <td class="contenidoTabla"><?php echo hospedajeEsc($row['nombreHotel']);?></td>
+            <td class="contenidoTabla"><?php echo hospedajeEsc($row['nHabitacion']);?></td>
+             <td class="contenidoTabla"><?php echo hospedajeEsc($row['nCama']);?></td>
+            <td class="contenidoTabla"><?php echo hospedajeEsc($row['nombresPersona']);?></td>
+            <td class="contenidoTabla"><?php echo hospedajeEsc($row['apellidoPersona1']);?></td>            
+            <td class="contenidoTabla"><?php echo hospedajeEsc($row['rutPersona']);?></td>			
+            <td class="contenidoTabla"><?php echo hospedajeEsc($row['nombreEmpresa']);?></td>
+            <td class="contenidoTabla"><?php echo hospedajeEsc($row['horaDespedida']);?></td>
     
                             
                     <td class="contenidoTabla">

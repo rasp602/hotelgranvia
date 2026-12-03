@@ -1,5 +1,6 @@
 <?php
- include('../../bd/mysql.php');
+ require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria();
     use PhpOffice\PhpSpreadsheet\IOFactory;
     use PhpOffice\PhpSpreadsheet\Spreadsheet;
     require_once 'excel/Classes/PHPExcel/IOFactory.php';
@@ -111,7 +112,7 @@ count(*) as resum
     INNER JOIN habitacion ha ON ho.idHabitacion = ha.idHabitacion
     INNER JOIN resumenhospedaje r ON r.idHospedaje = ho.idHospedaje
   WHERE p.idEmpresa = '. $idEmpresa .' and r.FechaR BETWEEN "'. $dia_ini .'" AND "'. $dia_fin .'"'.'   
-   group by ho.idHospedaje having count(*)>1 ORDER by ho.idHabitacion
+   GROUP BY ho.idHospedaje, h.nombreHotel, p.apellidoPersona1, p.apellidoPersona2, p.nombresPersona, p.rutPersona, ha.nHabitacion, ho.idPersona, ho.tipoHabitacion, ho.idHabitacion HAVING count(*)>1 ORDER by ho.idHabitacion
         ';
 
         $fechas_aux = [];

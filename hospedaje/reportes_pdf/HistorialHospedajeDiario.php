@@ -1,7 +1,8 @@
 <?php
 require('../../fpdf/fpdf.php');
 require('../../bd/database.php');
-require('../../bd/conexionLocal.php');
+require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria();
 
 class PDF extends FPDF
 {

@@ -1,28 +1,8 @@
-Copy code
 <?php
-include "bd/db.php";
-$con = connect();
-
-if (!$con->set_charset("utf8")) {
-    die("Error cargando el conjunto de caracteres utf8");
+require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria();
+$texto = '%'.($_GET['q'] ?? '').'%';
+$resultado = hospedajeConsulta($con, "SELECT idPersona,nombresPersona,apellidoPersona1,rutPersona FROM persona WHERE nombresPersona LIKE ? OR apellidoPersona1 LIKE ? ORDER BY idPersona DESC",'ss',[$texto,$texto]);
+while ($r = $resultado->fetch_assoc()) {
+    echo '<option value="'.hospedajeEsc($r['idPersona']).'" data-subtext="">'.hospedajeEsc($r['nombresPersona'].' '.$r['apellidoPersona1'].'-'.$r['rutPersona']).'</option>';
 }
-
-// Filtrar por nombre o apellido si se proporciona una cadena de búsqueda
-$busqueda = isset($_GET['q']) ? $_GET['q'] : '';
-$whereClause = '';
-
-if (!empty($busqueda)) {
-    $whereClause = " WHERE nombresPersona LIKE '%$busqueda%' OR apellidoPersona1 LIKE '%$busqueda%'";
-}
-
-$consulta = "SELECT * FROM persona" . $whereClause . " ORDER BY idPersona DESC";
-$resultado = mysqli_query($con, $consulta);
-
-$options = ''; // Variable para almacenar las opciones del select
-
-while ($misdatos = mysqli_fetch_assoc($resultado)) {
-    $options .= '<option value="' . $misdatos["idPersona"] . '" data-subtext="">' . $misdatos["nombresPersona"] . ' ' . $misdatos["apellidoPersona1"] . '-' . $misdatos["rutPersona"] . '</option>';
-}
-
-echo $options;
-?>

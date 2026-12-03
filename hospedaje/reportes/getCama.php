@@ -1,23 +1,9 @@
 <?php
-include_once '../../bd/conexionLocal.php';
-$id=$_REQUEST['id'];
-mysqli_select_db($con,"ajax_demo");
-$sql="SELECT * FROM cama WHERE idHabitacion = '".$id."'";
-$result = mysqli_query($con,$sql);
-
-if (mysqli_num_rows($result) > 0) {
-     echo" <option value=".$idCama.">".$idCama."</option> ";  
-    while($row = mysqli_fetch_array($result)) {
- 
-        $idCama = $row ['idCama'];
-        $nCama = $row ['nCama'];
-
-    echo" <option value=".$idCama.">".$nCama."</option> ";    
- 
+require_once __DIR__ . '/../bd/hoteleria.php';
+$con = hospedajeConexionHoteleria();
+$id = (int)($_REQUEST['id'] ?? 0);
+$result = hospedajeConsulta($con, "SELECT idCama, nCama FROM cama WHERE idHabitacion = ? ORDER BY nCama", 'i', [$id]);
+echo '<option value="">Seleccione una cama</option>';
+while ($row = $result->fetch_assoc()) {
+    echo '<option value="'.hospedajeEsc($row['idCama']).'">'.hospedajeEsc($row['nCama']).'</option>';
 }
-
-} else {
-    echo $idCama;
-}
-mysqli_close($con);
-?>

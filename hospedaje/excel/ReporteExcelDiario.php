@@ -5,7 +5,8 @@ ini_set('display_errors', 0);
 ini_set('html_errors', 0);
 
 require_once 'Classes/PHPExcel.php';
-require_once '../../bd/conexionLocal.php';
+require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria();
 
 date_default_timezone_set("America/Santiago");
 

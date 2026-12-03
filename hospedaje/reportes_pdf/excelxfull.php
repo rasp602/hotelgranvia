@@ -1,5 +1,6 @@
 <?php
-  include('../../bd/mysql.php');
+  require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria();
     use PhpOffice\PhpSpreadsheet\IOFactory;
     use PhpOffice\PhpSpreadsheet\Spreadsheet;
     require_once 'excel/Classes/PHPExcel/IOFactory.php';

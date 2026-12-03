@@ -1,5 +1,6 @@
 <?php
-require_once '../../bd/conexionLocal.php';
+require_once __DIR__ . '/../bd/hoteleria.php';
+$con = $conn = $mysqli = hospedajeConexionHoteleria();
 
 mysqli_report(MYSQLI_REPORT_OFF);
 
